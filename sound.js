@@ -246,7 +246,7 @@ function startTrack(){
   current=track;
   players.add(track);
   if(!document.hidden)track.play().catch(()=>{});
-  mix(key==="finish"?350:key==="war40"?650:165);
+  mix(key==="finish"?90:key==="war40"?650:165);
 }
 export function musicTheme(m){
   if(m===theme)return;

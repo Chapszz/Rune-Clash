@@ -1374,6 +1374,7 @@ function arena() {
   world.className = "battle";
   world.insertAdjacentHTML("beforeend",'<aside id="skillDock39"></aside>');
   battleMusic(g.attr);
+  primeMusic("finish");
   warmVoices(g.ps.map(p=>p.hero));
   top();
   content.innerHTML =
@@ -3543,6 +3544,7 @@ function summary(a) {
     return (
       avatar(a.cardOwner) + " " + rich(M[a.card.id].n) + " · " + esc(a.text)
     );
+  if(a.shieldBreak)return avatar(a.who)+"【钢铁弩炮】摧毁 "+avatar(a.target)+" 的 "+a.num+" 点护盾";
   if(a.fx==="absorb")return avatar(a.target)+" 护盾抵挡 "+a.num+" 点伤害";
   if (a.fx === "hit") return damageText(a);
   if (a.fx === "draw" && a.why === "护卫")
@@ -4188,7 +4190,8 @@ function logRow(a) {
     const targets=e.damagePreview?.map(x=>avatar(x.id)+" 预计 "+x.n+" 点").join("、");
     text=who+" "+sourceCard+rich("杀")+(e.four?" · 第四击":"")+" → "+(targets||to);
   }
-  if(e.fx==="absorb")text=(who?who+" → ":"")+to+" 护盾抵挡 "+e.num+" 点"+(e.overflow?" · 仍有伤害":"");
+  if(e.shieldBreak)text=summary(e);
+  else if(e.fx==="absorb")text=(who?who+" → ":"")+to+" 护盾抵挡 "+e.num+" 点"+(e.overflow?" · 仍有伤害":"");
   if(e.fx==="roll")text=(e.why?esc(e.why)+" · ":"")+esc(e.text);
   if(e.fx==="contract")text=who+" 悬赏 "+to+" · "+(e.qty??esc(e.text.split(" ").at(-1)))+" 张";
   if(e.fx==="inspect")text=who+" 被 "+to+" 搜查 · 猜"+hue(e.guess)+"，实际为"+hue(e.inspection.color)+"色【"+esc(M[e.inspection.id].n)+"】"+(e.success?"，获得":"，归还");
@@ -4252,6 +4255,7 @@ function tableReport653(a){
     if(a.failedBail)text+=" · 未击杀，阵亡";
     if(a.mirrorBlock)text+=" · 伤害无效";
   }else if(a.fx==="luxCost")text=a.holders.map(([id,n])=>avatar(id)+" 护盾 −"+n).join("　");
+  else if(a.shieldBreak)text=summary(a);
   else if(a.fx==="absorb")text=avatar(a.target)+" 护盾 −"+a.num;
   else text=summary(a);
   if(text && text!==bar.innerHTML)bar.innerHTML=text;
@@ -5051,7 +5055,7 @@ function effect(a) {
   if (fx === "recast" || fx === "drop") html += recastView(a, ms);
   if (fx === "start")
     html+='<strong class="turnCenter">对局开始 · '+(g.duo?avatar(g.boss)+' 先手':'执政官先手')+'</strong>';
-  if(fx==="absorb")html+='<div class="damageNote">'+avatar(target)+" 护盾 −"+a.num+"</div>";
+  if(fx==="absorb")html+='<div class="damageNote">'+avatar(target)+(a.shieldBreak?" 破盾 −":" 护盾 −")+a.num+"</div>";
   if (fx === "hit")
     html += '<div class="damageNote">' + damageText(a) + "</div>";
   if(a.hero===96 && a.strikeNo && (fx==="slash"||a.hand==="杀")){

@@ -2351,12 +2351,15 @@ function* runMatch(g,projection=null) {
       case 36:
         yield* hurt(p, q, p.hero === 94 ? 2 : 1, "秘", false, d.n);
         break;
-      case 40:
+      case 40: {
+        const broken=shields(q);
         q.loanShield=q.viShield=q.bowShield=q.huntShield=0;
         q.fixedShield=0;
         yield* strip(q,"armor");
         if(bonusShield(q))removeLight(q,bonusShield(q));
+        if(broken)yield event("absorb",name(p)+" 使用【钢铁弩炮】摧毁"+name(q)+"的 "+broken+" 点护盾",p,q,{num:broken,shieldBreak:true});
         break;
+      }
       case 45: {
         p.more++;
         yield event("mana",name(p)+" 神秘牌使用上限 +1",p);

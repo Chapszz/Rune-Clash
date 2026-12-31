@@ -384,9 +384,3 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 
 #world.judging>#layer.on{z-index:100!important}
 #world>.scytheFlight{width:110px;height:152px;margin:-76px 0 0 -55px;z-index:39;filter:drop-shadow(0 0 9px #54efff)}
-#world button:enabled:not(.held):active{
-  translate:0 4px!important;scale:.95!important;
-  box-shadow:inset 0 5px 9px #10091999,inset 0 0 0 3px #ffe792!important;
-  filter:brightness(.84) saturate(1.35)!important;transition:none!important
-}
-#world.home .atrium>.enterGame:enabled:active{translate:0 7px!important;scale:.93!important}
