@@ -3625,7 +3625,8 @@ function* runMatch(g,projection=null) {
 
       if (protectedNow(p))
         yield event("block", "不可选定 · 躲过点燃", p);
-      else yield* hurt(b, p, 1, "点燃");
+      else yield* hurt(b, p, 1, "点燃",false,"",false,false,()=>{p.burnImpact=true});
+      delete p.burnImpact;
       p.burn = null;
     }
     if(g.pending)yield* resolveClaim();

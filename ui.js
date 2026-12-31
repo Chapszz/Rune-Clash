@@ -1468,20 +1468,18 @@ function respondingSeat(a) {
     return a.who;
   return -1;
 }
-function fireBorder() {
-  return (
-    '<span class="fire" role="img" aria-label="点燃">' +
-    Array.from(
-      { length: 19 },
-      (_, i) =>
-        '<i style="--h:' +
-        (14 + ((i * 17) % 24)) +
-        "px;--delay:-" +
-        (i % 7) * 0.13 +
-        's"></i>',
-    ).join("") +
-    "</span>"
-  );
+function fireBorder(){
+  const tips=[[-75,55],[-54,34],[-32,42],[-10,25],[12,32],[34,39],[55,30],[74,62]];
+  return '<svg class="igniteInk" viewBox="-102 -87 204 96" role="img" aria-label="点燃">'+
+    '<path fill="#fa4019" stroke="#50130c" stroke-width="3" d="M-97 -27L-68 -12L-79 -24L-12 -9L56 -15L93 -31L79 -8L98 -12L74 3L-57 5L-98 -5L-78 -6Z"/>'+
+    tips.map(([x,h],i)=>'<g transform="translate('+x+' 1) scale('+(i%3===0?-1:1)+' '+h/60+')">'+
+      '<g class="flareInk" style="animation-delay:-'+i*137+'ms;animation-duration:'+(420+i%3*73)+'ms">'+
+      '<path fill="#ff431b" stroke="#78180c" stroke-width="2.6" d="M-14 0Q-23 -11 -16 -33L-9 -21C-13 -44 6 -39 6 -60Q15 -48 5 -32Q0 -25 10 -19L14 -35Q25 -9 14 0Z"/>'+
+      '<path fill="#ff982c" d="M-12 0L-14 -19L-5 -10Q-10 -28 4 -44Q-2 -22 11 -14L14 -22L13 0Z"/>'+
+      '<path fill="#ffeb60" d="M-11 0Q-2 -9 -4 -23L4 -13L5 -24Q16 -7 9 0Z"/>'+
+      '<path fill="#fffde0" d="M-6 0L2 -13L7 0Z"/></g></g>').join('')+
+    '<path fill="#fff997" d="M-86 -5L-48 -2L-11 -6L-22 -2L67 -5L88 -10L68 1L-54 3Z"/>'+
+    tips.map(([x,h],i)=>'<path class="cinderInk" fill="'+(i%2?'#ffdf50':'#ff651c')+'" stroke="#a1250b" d="M'+x+' '+(-h*.72)+'l-3 -6 6 -8 -1 9Z" style="animation-delay:-'+i*193+'ms"/>').join('')+'</svg>';
 }
 const sources = { steel: [], secret: new WeakMap() };
 function locationOf(node) {
@@ -1768,7 +1766,7 @@ function refresh(aimOnly = false) {
         (p.dead
           ? '<span class="tomb">†</span>'
           : '<div class="auras">' +
-            (p.burn !== null ? fireBorder() : "") +
+            (p.burn != null && !p.burnImpact ? fireBorder() : "") +
             (p.stasis || p.untouch || p.hide || p.inside!=null
               ? '<span class="untouch">' +
                 (p.stasis

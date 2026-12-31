@@ -384,3 +384,17 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 
 #world.judging>#layer.on{z-index:100!important}
 #world>.scytheFlight{width:110px;height:152px;margin:-76px 0 0 -55px;z-index:39;filter:drop-shadow(0 0 9px #54efff)}
+
+#world .auras>.igniteInk{position:absolute;left:-102px;bottom:-8px;width:204px;height:96px;overflow:visible;pointer-events:none;filter:drop-shadow(0 1px 3px #ff4500a8)}
+#world .seat:not(.mine) .igniteInk{transform-origin:50% 92%;transform:scale(.92,.82)}
+.igniteInk .flareInk{transform-box:fill-box;transform-origin:50% 100%;animation:flareInk ease-in-out infinite alternate}
+.igniteInk .cinderInk{animation:cinderInk .88s linear infinite}
+@keyframes flareInk{
+  0%{transform:skewX(-8deg) scaleY(.76)}
+  35%{transform:skewX(4deg) scaleY(1.06)}
+  65%{transform:skewX(9deg) scaleY(.88)}
+  100%{transform:skewX(-4deg) scaleY(1.15)}
+}
+@keyframes cinderInk{0%{opacity:0}22%{opacity:1;transform:translate(-3px,-7px)}100%{opacity:0;transform:translate(9px,-38px)}}
+.eco59 #world .igniteInk *{animation:none}
+.eco59 #world .igniteInk{filter:none}

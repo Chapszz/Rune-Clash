@@ -2974,47 +2974,6 @@ body:has(#world.battle) {
   color: white;
   z-index: 6;
 }
-#world .seat .fire {
-  top: -5px;
-  left: -87px;
-  width: 174px;
-  height: 9px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-evenly;
-  background: linear-gradient(0deg, #ffd342, #ff4400, transparent);
-  box-shadow: 0 4px 14px #ff5100;
-  border-radius: 6px;
-  animation: none;
-  filter: drop-shadow(0 0 5px #ff5200);
-}
-#world .fire i {
-  display: block;
-  flex: 0 0 12px;
-  height: var(--h);
-  margin: 0 -3px;
-  border-radius: 80% 0 72% 45%;
-  background: linear-gradient(
-    25deg,
-    #fff695 8%,
-    #ffac14 32%,
-    #ff4f07 66%,
-    #ff2f0033
-  );
-  transform-origin: center bottom;
-  animation: flameDance 0.46s var(--delay) infinite alternate ease-in-out;
-}
-@keyframes flameDance {
-  0% {
-    transform: skewX(-16deg) scaleY(0.44);
-  }
-  60% {
-    transform: skewX(9deg) scaleY(0.88);
-  }
-  100% {
-    transform: skewX(-5deg) scaleY(1.1);
-  }
-}
 #world #history .logArrival {
   animation: logIn 0.48s ease-out;
 }
@@ -3202,13 +3161,7 @@ body:has(#world.battle) {
 #world .contractCount b {
   font-size: 20px;
 }
-#world .seat .fire {
-  top: -1px;
-  height: 7px;
-}
-#world .seat:not(.mine) .fire i {
-  height: calc(var(--h) * 0.55);
-}
+
 #world .extras {
   right: 244px;
   bottom: 289px;

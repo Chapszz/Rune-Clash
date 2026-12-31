@@ -1104,7 +1104,6 @@ h1 small {
   z-index: 3;
 }
 .shield,
-.fire,
 .untouch,
 .barrel {
   position: absolute;
@@ -1120,17 +1119,6 @@ h1 small {
     0 0 17px #ffdd14,
     inset 0 0 24px #fce636;
   animation: pulse 1s infinite alternate;
-}
-.fire {
-  width: 135px;
-  height: 140px;
-  top: -141px;
-  left: -66px;
-  border-radius: 50%;
-  box-shadow:
-    inset 0 -30px 26px #ff2806,
-    0 0 12px #ff8a00;
-  animation: heat 0.48s infinite alternate;
 }
 .untouch,
 .barrel {
