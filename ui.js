@@ -1681,22 +1681,20 @@ function previewTargets(op,ids){
     seat.querySelector(".standFrame")?.append(tag);
   }
 }
-let pileFrame=0,pileCount=0;
+let pileFrame=0;
 function pileImpact(){
-  pileCount++;
   if(pileFrame)return;
   pileFrame=requestAnimationFrame(()=>{
-    const deck=el("hud")?.querySelector(".deckTop");
-    const count=pileCount;
-    pileFrame=pileCount=0;
-    if(!deck||page!=="match")return;
-    const [x,y]=locationOf(deck);
-    const pop=document.createElement("div");
-    pop.className="drawPop";
-    pop.style.cssText="left:"+x+"px;top:"+y+"px";
-    pop.innerHTML="<i></i>".repeat(Math.min(3,count));
-    world.append(pop);
-    setTimeout(()=>pop.remove(),780);
+    pileFrame=0;
+    const pack=el("hud")?.querySelector(".pack");
+    if(!pack||page!=="match")return;
+    const [x,y]=locationOf(pack.lastElementChild||pack);
+    const lines=document.createElement("div");
+    lines.className="drawLines";
+    lines.style.cssText="left:"+x+"px;top:"+y+"px";
+    lines.innerHTML="<i></i><i></i><i></i>".repeat(2);
+    world.append(lines);
+    setTimeout(()=>lines.remove(),410);
   });
 }
 let sampling=false;

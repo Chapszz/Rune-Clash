@@ -385,7 +385,7 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 #world.judging>#layer.on{z-index:100!important}
 #world>.scytheFlight{width:110px;height:152px;margin:-76px 0 0 -55px;z-index:39;filter:drop-shadow(0 0 9px #54efff)}
 
-#world .auras>.igniteInk{position:absolute;left:-102px;bottom:-8px;width:204px;height:96px;overflow:visible;pointer-events:none;filter:drop-shadow(0 1px 3px #ff4500a8)}
+#world .auras>.igniteInk{position:absolute;left:-102px;bottom:-21px;clip-path:polygon(-15% -35%,115% -35%,115% 120%,-15% 120%,-15% -35%,10% -35%,10% 80%,90% 80%,90% -35%,10% -35%);width:204px;height:96px;overflow:visible;pointer-events:none;filter:drop-shadow(0 1px 3px #ff4500a8)}
 #world .seat:not(.mine) .igniteInk{transform-origin:50% 92%;transform:scale(.92,.82)}
 .igniteInk .flareInk{transform-box:fill-box;transform-origin:50% 100%;animation:flareInk ease-in-out infinite alternate}
 .igniteInk .cinderInk{animation:cinderInk .88s linear infinite}
@@ -451,13 +451,17 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 #world .slashCut23 i:only-child{background:linear-gradient(#a40005,#ff1610 25%,#fff4ce 50%,#ff1510 68%,#a80300);filter:drop-shadow(0 0 5px red);animation:oneCut .64s both;transform-origin:right center}
 @keyframes oneCut{0%{transform:scaleX(.01)}22%,54%{transform:scaleX(1)}100%{transform:scaleY(.15);opacity:0}}
 #world .estimatedHit{position:absolute;pointer-events:none;z-index:22;top:30%;left:50%;padding:10px 23px;color:#ffe852;font:italic 1000 46px/1 Arial;paint-order:stroke fill;-webkit-text-stroke:6px #180e24;text-shadow:3px 5px #e42615;animation:aimPop .28s both,aimBeat 1.3s .28s infinite alternate}
-.estimatedHit:before,.drawPop:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#80122a 1px,transparent 1.6px) 0 0/5px 5px,#fc4016;clip-path:polygon(0 25%,30% 32%,19% 4%,43% 23%,65% 0,61% 26%,100% 8%,80% 44%,99% 68%,74% 68%,77% 99%,52% 79%,23% 99%,29% 74%,0 80%,17% 51%)}
+.estimatedHit:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#80122a 1px,transparent 1.6px) 0 0/5px 5px,#fc4016;clip-path:polygon(0 25%,30% 32%,19% 4%,43% 23%,65% 0,61% 26%,100% 8%,80% 44%,99% 68%,74% 68%,77% 99%,52% 79%,23% 99%,29% 74%,0 80%,17% 51%)}
 @keyframes aimPop{0%{transform:translateX(-50%) scale(.2) rotate(18deg)}65%{transform:translateX(-50%) scale(1.25) rotate(-14deg)}100%{transform:translateX(-50%) rotate(-8deg)}}
 @keyframes aimBeat{from{transform:translateX(-50%) rotate(-8deg)}to{transform:translateX(-50%) rotate(-5deg) scale(1.09)}}
-.drawPop{position:absolute;width:168px;height:112px;margin:-56px -84px;pointer-events:none;z-index:70;animation:deckBang .55s both}
-.drawPop:before{background:#ffcc27}
-.drawPop i{position:absolute;left:68px;top:32px;width:32px;height:46px;border:3px solid #fff5a5;box-shadow:0 0 0 4px #140b20,4px 6px #ff3512;background:repeating-linear-gradient(45deg,#461064 0 4px,#8429a6 4px 7px);animation:deckLift .48s both}
-.drawPop i:nth-child(2){left:45px;rotate:-22deg}
-.drawPop i:nth-child(3){left:91px;rotate:21deg}
-@keyframes deckBang{0%{transform:scale(.15)}26%{transform:scale(1.13)}65%{opacity:1}100%{opacity:0;transform:scale(.92)}}
-@keyframes deckLift{to{transform:translate(9px,-48px) rotate(16deg)}}
+
+#world .seat .igniteInk{transform-origin:50% 92%;scale:1.15 1}
+.drawLines{position:absolute;pointer-events:none;z-index:70}
+.drawLines i{position:absolute;left:0;top:-2px;width:32px;height:5px;transform-origin:left center;background:linear-gradient(90deg,#fffce2 30%,#ffcb33);clip-path:polygon(0 50%,30% 0,100% 50%,30% 100%);rotate:var(--angle);animation:drawStroke .34s ease-out both}
+.drawLines i:nth-child(1){--angle:-30deg}
+.drawLines i:nth-child(2){--angle:0deg}
+.drawLines i:nth-child(3){--angle:30deg}
+.drawLines i:nth-child(4){--angle:150deg}
+.drawLines i:nth-child(5){--angle:180deg}
+.drawLines i:nth-child(6){--angle:210deg}
+@keyframes drawStroke{from{transform:translateX(60px) scaleX(.1);opacity:0}28%{transform:translateX(68px);opacity:1}to{transform:translateX(97px) scaleX(.25);opacity:0}}
