@@ -999,6 +999,13 @@ function renderPreview63(id){
   panel.dataset.shown=id;
   panel.replaceChildren(heroMarkup63.get(id));
 }
+function loadoutSeats(){
+  return '<div class="gearSeats">'+[...g.ps].sort((p,q)=>actionSeat(g,p.id)-actionSeat(g,q.id)).map(p=>{
+    const side=g.duo?(p.role===me.role?"ally":"enemy"):"neutral";
+    const label=p===me?"号 · 你":g.duo?(side==="ally"?"号 · 友":"号 · 敌"):"号";
+    return '<div class="'+side+'" title="'+esc(name(p))+'"><div>'+portrait(p)+'</div><b>'+actionSeat(g,p.id)+label+'</b><span>'+esc(name(p))+'</span></div>';
+  }).join("")+'</div>';
+}
 function draft(a) {
   if(a.kind==="hero"){musicTheme("draft");primeMusic("play")}
   if (!content.querySelector(".selectionHall") || a.kind === "draw")
@@ -1028,12 +1035,13 @@ function draft(a) {
     content.innerHTML=astral()+'<section class="selectionHall load581"><header><b>'+state+
       '</b><div id="timer"></div></header><div class="draftRole" data-hint="'+esc(g.duo?teamGoal:goals[me.role])+'">'+
       '<span>'+(g.duo?'队伍':'身份')+' <b>'+esc(me.role)+'</b></span><span>第 <b>'+actionSeat(g,me.id)+'</b> 顺位</span>'+
-      '</div><div id="prep"></div><div id="confirmHero">'+draftCommit(a)+'</div></section>';
+      '</div>'+loadoutSeats()+'<div id="prep"></div><div id="confirmHero">'+draftCommit(a)+'</div></section>';
     prep();return;
   }
   const panel=content.querySelector(".selectionHall:not(.load581)");
   if(panel){
     panel.querySelector("header>b").textContent=state;
+    if(!mine)el("timer")?.replaceChildren();
     const rows=panel.querySelectorAll(".seatList>div");
     g.draftOrder.forEach((seat,i)=>{
       const x=g.ps[seat],row=rows[i];
@@ -3271,6 +3279,13 @@ function dispatch(n) {
       return;
     }
   }
+  if(page==="draft" && previous?.kind==="hero" && ["rune","spell"].includes(input.kind)){
+    waiting=false;
+    draft({kind:"hero",who:-1});
+    content.querySelector(".selectionHall header>b").textContent="英雄选择完毕";
+    auto(1800,()=>{started=performance.now();resumeTask()});
+    return;
+  }
   resumeTask();
 }
 function turnLabel(a) {
@@ -3540,7 +3555,7 @@ function resumeTask() {
     if(page==="match" && a.kind==="draw" && a.title?.startsWith("法力药水")){
       auto(0,()=>next(a.def));return;
     }
-    const botDelay = thinkTime(a,cfg.speed);
+    const botDelay = a.kind==="hero" ? Math.max(1400,thinkTime(a,cfg.speed)) : thinkTime(a,cfg.speed);
     if (page === "match") {
       seatClocks(botDelay);
       el("targetLine").innerHTML = "";
@@ -4535,7 +4550,17 @@ function settlementWait(box,a,ms){
   return end>0 && end<ms?Math.max(Math.ceil(end),ms-45):ms;
 }
 // Match the actual landing, including playback-rate and pause changes.
+function replyKill(a){
+  return a.fx==="counter" && a.hand==="杀" && a.target!=null && !a.barrel;
+}
 function landing644(a){
+  if(replyKill(a)){
+    const board=el("ground");
+    const reply=[...(board?.querySelectorAll(".responseCard")||[])].find(n=>n.play===a);
+    if(reply)return reply.getAnimations().find(m=>m.effect.getKeyframes().some(k=>k.transform));
+    if(board?.last===a)return board.querySelector(".played.ago0")?.getAnimations().find(m=>m.animationName==="fromOwner");
+    return;
+  }
   if(a.barrel || a.hireTargets || a.duelTargets || a.wardRoot || a.xinStart ||
      !(a.fx==="slash" || a.fx==="card" && (a.recipients?.length || a.target!==a.who)))return;
   const ground=el("ground");
@@ -4864,7 +4889,7 @@ function effect(a) {
     !a.transfer && !a.wardRoot && !a.hireTargets && !a.angel && !g.ps[who]?.singing &&
     (["hit","absorb","heal","equip"].includes(fx) || a.spellId === 0 || a.spellId === 1 ||
       (fx === "ability" && ["光束","风暴","热诚","谢幕"].includes(a.skillName)));
-  const quick = shortCue || !a.luxStage && !a.barrelNo && !a.locked && !a.wardRoot && a.spellId==null && !(a.hero===96&&a.strikeNo) && !a.barrel && a.skillName!=="橘子疗法" && !["mark","bounty","absorb","hit","death","curtainCall"].includes(fx) &&
+  const quick = shortCue || !replyKill(a) && !a.luxStage && !a.barrelNo && !a.locked && !a.wardRoot && a.spellId==null && !(a.hero===96&&a.strikeNo) && !a.barrel && a.skillName!=="橘子疗法" && !["mark","bounty","absorb","hit","death","curtainCall"].includes(fx) &&
     !a.hireTargets && !["inspect", "mana"].includes(fx) &&
     !a.pin &&
     !pinned &&
