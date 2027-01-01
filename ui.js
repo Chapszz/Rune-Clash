@@ -1002,8 +1002,8 @@ function renderPreview63(id){
 function loadoutSeats(){
   return '<div class="gearSeats">'+[...g.ps].sort((p,q)=>actionSeat(g,p.id)-actionSeat(g,q.id)).map(p=>{
     const side=g.duo?(p.role===me.role?"ally":"enemy"):"neutral";
-    const label=p===me?"号 · 你":g.duo?(side==="ally"?"号 · 友":"号 · 敌"):"号";
-    return '<div class="'+side+'" title="'+esc(name(p))+'"><div>'+portrait(p)+'</div><b>'+actionSeat(g,p.id)+label+'</b><span>'+esc(name(p))+'</span></div>';
+    const label=p===me?"你":g.duo?(side==="ally"?"友":"敌"):"";
+    return '<div class="'+side+'" title="'+esc(name(p))+'"><div>'+portrait(p)+'</div><b>'+actionSeat(g,p.id)+'</b>'+(label?'<i>'+label+'</i>':'')+'<span><strong'+(name(p).length>4?' class="wideName"':'')+'>'+esc(name(p))+'</strong></span></div>';
   }).join("")+'</div>';
 }
 function draft(a) {
@@ -3396,6 +3396,13 @@ function resumeTask() {
   clearTimeout(clock);
   clearTimeout(autoT);
   const a = input;
+  const pending=pendingPlays.get(a);
+  if(pending && pending.stamp===seq){
+    if(!pending.landed || paused)return;
+    pendingPlays.delete(a);
+    next();
+    return;
+  }
   if(a.awaitPresentation){
     if(busyVisual){waitForVisual();return}
     delete a.awaitPresentation;
@@ -4553,23 +4560,29 @@ function settlementWait(box,a,ms){
 function replyKill(a){
   return a.fx==="counter" && a.hand==="杀" && a.target!=null && !a.barrel;
 }
-function landing644(a){
-  if(replyKill(a)){
-    const board=el("ground");
-    const reply=[...(board?.querySelectorAll(".responseCard")||[])].find(n=>n.play===a);
-    if(reply)return reply.getAnimations().find(m=>m.effect.getKeyframes().some(k=>k.transform));
-    if(board?.last===a)return board.querySelector(".played.ago0")?.getAnimations().find(m=>m.animationName==="fromOwner");
-    return;
-  }
-  if(a.barrel || a.hireTargets || a.duelTargets || a.wardRoot || a.xinStart ||
-     !(a.fx==="slash" || a.fx==="card" && (a.recipients?.length || a.target!==a.who)))return;
-  const ground=el("ground");
-  if(!ground || ground.last!==a)return;
-  return ground.querySelector(".played.ago0")?.getAnimations().find(m=>m.animationName==="fromOwner");
+// One completion per play, even if the settings panel opens during flight.
+const pendingPlays=new WeakMap();
+function followPlay(a,motion){
+  const state={stamp:seq,landed:false};
+  pendingPlays.set(a,state);
+  const done=()=>{
+    if(state.stamp!==seq || input!==a || pendingPlays.get(a)!==state)return;
+    state.landed=true;
+    if(!paused && page==="match"){
+      pendingPlays.delete(a);
+      next();
+    }
+  };
+  motion.finished.then(done,done);
 }
-function awaitingResponse644(a){
-  return a && (a.fx==="request" || a.fx==="wardWait" || a.kind==="respond" ||
-    a.ward || a.requested || a.kind==="choose" && a.who!==g.active);
+function landing644(a){
+  const board=el("ground");
+  if(!board || !a)return;
+  const node=board.last===a ? board.querySelector(".played.ago0") :
+    [...board.querySelectorAll(".responseCard")].find(n=>n.play===a);
+  if(!node)return;
+  return node.getAnimations().find(m=>m.animationName==="fromOwner" ||
+    (!m.animationName && m.effect.getKeyframes().some(k=>k.transform)));
 }
 function playVisual() {
   if (busyVisual || !visuals.length) return;
@@ -4604,11 +4617,11 @@ function playVisual() {
       resumeTask();
     }
   };
-  visualClock=setTimeout(finish,wait);
   const flight=landing644(a);
-  if(flight)flight.finished.then(()=>{
-    if(!paused && !visuals.length && deferredInput===input && (awaitingResponse644(input) || (a.playSource && isCardPick(input))))finish(true);
-  },()=>{});
+  if(flight){
+    const landed=()=>finish(true);
+    flight.finished.then(landed,landed);
+  }else visualClock=setTimeout(finish,wait);
 
 }
 function damageText(a) {
@@ -5323,6 +5336,11 @@ function effect(a) {
       html,
       fx==="heal"?ms:shortCue ? Math.min(ms,910/cfg.speed)+(fx==="hit"&&a.num===1?115:0) : cfg.speed===2.5 ? Math.max(310,ms) : a.hero===103 && a.skillName==="枪火谈判" ? 680 : fx==="block" && a.hand==="闪" && !panel ? Math.max(1350,Math.min(1850,ms)) : Math.max(1450, Math.min(ms, panel ? 3250 : a.card ? 1700 : 1950)),
     );
+    const travel=landing644(a);
+    if(travel){
+      followPlay(a,travel);
+      return;
+    }
     // A quick event normally advances immediately and replaces the seat DOM.
     // Keep the damaged frame mounted through its last shake, within the hit cue.
     if(impact){
@@ -5406,10 +5424,8 @@ function effect(a) {
       world.append(rays);
       setTimeout(()=>rays.remove(),ms);
     }
-    const stamp=seq;
-    landingMotion.finished.then(()=>{
-      if(!paused && seq===stamp && input===a && page==="match")next();
-    },()=>{});
+    followPlay(a,landingMotion);
+    return;
   }
   auto(fx==="mana" ? (who===0?0:Math.round(280/cfg.speed)) : settlementWait(floating,a,ms), () => {
     if (fx === "roll") rememberPlay(a);
