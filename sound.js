@@ -282,7 +282,7 @@ function hush(){
   voices.clear();
   activeLines.clear();
 }
-function playLine(hero,id,boost=1){
+function playLine(hero,id,boost=1,onStart){
   lastPlayed.set(hero,id);
   const url=lineURL(id);
   if(hero===101 && id===45)hero='requiem62';
@@ -318,6 +318,7 @@ function playLine(hero,id,boost=1){
   function begin(){
     if(!voices.has(v))return false;
     v.started=true;
+    onStart?.();
     // One independent channel per hero. Only replace a line once its successor starts.
     const old=activeLines.get(hero);
     if(old && old.order>v.order)fadeLine(v);
@@ -378,7 +379,8 @@ export function cycleVoice(hero, ids, avoid) {
   }
   return state.last=bag.pop();
 }
-export function say(hero, key, important = false) {
+export function say(hero, key, important = false, onStart) {
+  if(onStart && (!vol?.sound || !vol.voice))return onStart();
   if (!vol?.sound || !vol.voice) return;
   if(hero===96 && /^encore96-[12]$/.test(key))return playLine(hero,key);
   const bank = clips[hero];
@@ -388,7 +390,7 @@ export function say(hero, key, important = false) {
     const index=sequential.get(k)||0;
     const ordered=key==="二技" && [130,133].includes(hero);
     sequential.set(k,(index+1)%list.length);
-    return playLine(hero,ordered?list[index]:cycleVoice(k,list,lastPlayed.get(hero)));
+    return playLine(hero,ordered?list[index]:cycleVoice(k,list,lastPlayed.get(hero)),1,onStart);
   }
   if (!bank) return;
   const ids = Object.entries(bank)

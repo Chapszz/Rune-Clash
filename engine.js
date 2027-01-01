@@ -2195,9 +2195,11 @@ function* runMatch(g,projection=null) {
     const focused=sequence.length>1 && [26,34,53,62].includes(id);
     function* markScout(x){
       if(p.hero!==131 || p.valor || x===p || x.dead || p.dead || colorImmune(x,c))return;
-      if(x.scout!==p.id)frame.revealing.add(x.id);
+      if(x.scout===p.id)return;
+      const fresh=x.scout==null;
+      frame.revealing.add(x.id);
       x.scout=p.id;
-      yield event("scout","",p,x,{reveals:true});
+      if(fresh)yield event("scout","",p,x,{reveals:true});
     }
     function* focus(t,i){
       if(i)yield targetCue(p,t);
@@ -3042,8 +3044,9 @@ function* runMatch(g,projection=null) {
         if(yield* works(q,target,duel)){
           if(q.hero===131 && !q.valor){
             frame.revealing=new Set(target.scout===q.id?[]:[target.id]);
+            const fresh=target.scout==null;
             target.scout=q.id;
-            yield event("scout","",q,target,{reveals:true});
+            if(fresh)yield event("scout","",q,target,{reveals:true});
           }
           const previous=frame.coerced;
           frame.coerced=true;

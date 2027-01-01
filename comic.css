@@ -502,3 +502,14 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
   0%,100%{transform:translateX(-7px) rotate(-3deg)}
   50%{transform:translateX(7px) rotate(3deg)}
 }
+
+.scoutEye131{position:absolute;z-index:50;pointer-events:none;translate:-50% -50%;animation:scoutBurst131 .78s both}
+#world .scoutEye131 svg{display:block;width:100%;height:auto;aspect-ratio:260/112;filter:drop-shadow(2px 3px 0 #09091c)}
+.scoutEye131 .iris131{transform-origin:135px 47px;animation:scoutFocus131 .42s both}
+@keyframes scoutBurst131{
+  0%{transform:scale(.38,.08) rotate(-9deg)}
+  16%{transform:scale(1.12,1.15)}
+  30%,74%{transform:scale(1);opacity:1}
+  100%{transform:translateY(-10px) scale(1.05,.76);opacity:0}
+}
+@keyframes scoutFocus131{0%,25%{transform:scale(.4)}55%{transform:scale(1.18)}100%{transform:scale(1)}}

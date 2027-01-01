@@ -3108,9 +3108,39 @@ function auto(ms, fn) {
     if (!paused && id === seq) fn();
   }, ms);
 }
+function scoutCue(a){
+  const match=g;
+  let shown=false;
+  const show=()=>{
+    if(shown || page!=="match" || match!==g)return;
+    shown=true;
+    const art=el("seats")?.children[a.target]?.querySelector(".standFrame .heroArt");
+    if(!art)return;
+    const [x,y,w]=locationOf(art);
+    const mark=document.createElement("div");
+    mark.className="scoutEye131";
+    mark.setAttribute("aria-hidden","true");
+    mark.style.cssText="left:"+x+"px;top:"+(y-26)+"px;width:"+(w*1.16)+"px";
+    mark.innerHTML=`<svg viewBox="0 0 260 112" fill="#101129">
+      <path fill="#ffcd43" stroke="#151125" stroke-width="3" d="M7 11L89 33 71 5 120 27 154 3 149 25 251 9 202 39 257 36 188 64 204 83 159 75 123 106 97 75 37 92 60 65 2 54 58 44Z"/>
+      <path d="M4 22L95 36 135 26 245 15 206 38 238 39 171 69 107 81 36 49 67 47Z"/>
+      <path fill="#ffffdf" d="M74 45Q124 56 194 31Q146 89 74 45"/>
+      <g class="iris131"><circle cx="135" cy="47" r="22" fill="#42f6e3" stroke="#111327" stroke-width="5"/><circle cx="135" cy="47" r="13"/><circle cx="142" cy="40" r="5" fill="white"/></g>
+      <path stroke="#111327" stroke-width="5" fill="#fff5ba" d="M46 19L125 32 220 11 179 34 124 44Z"/>
+      <path fill="white" d="M161 19L164 32 181 35 164 38 161 52 158 38 143 35 158 32Z"/>
+      <path d="M76 77L178 67 167 78 191 78 174 99 67 106 84 94 63 95Z"/>
+      <text x="130" y="97" text-anchor="middle" fill="#fff6b8" font-size="27" font-weight="1000" transform="rotate(-5 130 89)">揭露</text>
+    </svg>`;
+    world.append(mark);
+    mark.onanimationend=e=>{if(e.target===mark)mark.remove()};
+    setTimeout(()=>mark.remove(),1000);
+  };
+  voiceEvent(a,show);
+  if(!shown)setTimeout(show,180);
+}
 function dispatch(n) {
   while(!n.done && n.value.fx==="scout"){
-    if(page==="match")voiceEvent(n.value);
+    if(page==="match")scoutCue(n.value);
     n=it.next();
   }
   if (n.done) {

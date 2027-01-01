@@ -96,7 +96,7 @@ export function configureCue(a) {
       a.detail;
   }
 }
-export function voiceEvent(a) {
+export function voiceEvent(a,onReveal) {
   if (a.heard || (a.hero===133 && a.fx==="draw" && a.why==="爆裂护盾")) return;
   a.heard = true;
   const { hero: h, victim: t, fx, skillName: n } = a;
@@ -106,7 +106,7 @@ export function voiceEvent(a) {
   if(a.formChange)return say(h,a.formChange);
   if(h===94 && n==="皇权")return; // Played once on payment, including the last purchase.
   if(h===134 && a.hand==="闪")return say(h,"闪避");
-  if(h===131 && a.reveals)return say(h,"揭露");
+  if(h===131 && a.reveals)return say(h,"揭露",false,onReveal);
   if(h===132 && fx==="card" && [18,26].includes(a.card?.id))
     return say(h,a.card.id===18?"使用【生命药水】时":"使用宝藏发掘时");
   if(a.emerge || a.failedBail || (fx==="draw" && ["猎手本能","极限超载"].includes(n)))return;
