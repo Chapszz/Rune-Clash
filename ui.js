@@ -2258,7 +2258,8 @@ function picker(a) {
   for(const note of world.querySelectorAll("#replayFX .quickNote,.tail63 .quickNote,#float .quickNote,.manaPopup")){
     animate(note, [{opacity:getComputedStyle(note).opacity},{opacity:0}],{duration:115,fill:"forwards"}).onfinish=()=>note.remove();
   }
-  const n = a.opts.length,
+  const cards=a.bladeConfirmed?a.opts.slice(0,-1):a.opts;
+  const n = cards.length,
     cols = n <= 7 ? n : Math.ceil(n / Math.ceil(n / 8)),
     roomy =
       a.kind !== "draw" && a.opts.some((o) => o.card || o.back === "secret"),
@@ -2283,7 +2284,7 @@ function picker(a) {
     'px"><div class="shade"></div><div class="pickBody"><h2>' +
     brief(a.title) +
     ' <small></small><span class="pickClock"><i></i><b></b></span></h2><div class="pickCards">' +
-    a.opts
+    cards
       .map((o, i) => {
         const html = a.title.startsWith("种蘑菇")
           ? '<span class="pickBack secret"><i>' + esc(o.label) + "</i></span>"
@@ -2679,7 +2680,18 @@ function mushroomFX(a, ms) {
     );
   }).join("");
 }
+function bladeOffer(a){
+  return a?.kind==="choose" && !a.bladeConfirmed && a.title?.startsWith("选择弃置") &&
+    a.opts.at(-1)?.label==="放弃" && a.opts.at(-1).val===null;
+}
 function promptBox(a) {
+  if(bladeOffer(a)){
+    el("prompt").replaceChildren();
+    a.auto=a.opts.length-1;
+    el("notice").innerHTML="是否发动破败王者之刃？　"+
+      btn("activateBlade","发动","gold tiny")+btn("ans:"+a.auto,"放弃","tiny");
+    return;
+  }
   if(a.title==="猜测这张牌的颜色"){
     el("prompt").replaceChildren();
     el("notice").innerHTML='<span>搜查令 · 猜测颜色</span>'+a.opts.map((o,i)=>
@@ -5891,6 +5903,14 @@ function control(key, val) {
       break;
     case "flashReply":
       if(waiting && isMine() && input.kind==="respond" && input.spellPrompt===2)next(0);
+      break;
+    case "activateBlade":
+      if(waiting && !paused && bladeOffer(input)){
+        input.bladeConfirmed=true;
+        input.auto=input.def<input.opts.length-1?input.def:0;
+        started=performance.now();
+        resumeTask();
+      }
       break;
     case "ans":
       if (waiting) next(val);

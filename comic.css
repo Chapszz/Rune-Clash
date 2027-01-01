@@ -514,7 +514,7 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 }
 @keyframes scoutFocus131{0%,25%{transform:scale(.4)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
 
-#world .load581 .gearSeats{position:absolute;right:138px;top:16px;display:flex;gap:5px;z-index:3}
+#world .load581 .gearSeats{position:absolute;right:106px;top:16px;display:flex;gap:13px;z-index:3}
 .gearSeats>div{--side:#ffc84e;position:relative;width:76px;text-align:center;isolation:isolate;filter:drop-shadow(3px 4px 0 #090919)}
 .gearSeats .ally{--side:#4edaff}
 .gearSeats .enemy{--side:#ff6457}
