@@ -59,17 +59,19 @@ const set = (k, v) => {
 };
 const speeds = [1, 2, 2.5];
 const speedLabels = ["慢速", "正常", "快速"];
+const savedSettings=read("cfg",{});
 let cfg = {
     sound: true,
     speed: 2,
     eco: navigator.maxTouchPoints>0 && matchMedia("(any-pointer:coarse)").matches,
     level: 0,
-    scenery: 0,
-    bgm: 34,
-    voice: 82,
-    sfx: 70,
-    ambient: 50,
-    ...read("cfg", {}),
+    scenery: 1,
+    bgm: 38,
+    voice: 50,
+    sfx: 80,
+    ambient: 80,
+    altarDefaults11:true,
+    ...(savedSettings?.altarDefaults11 ? savedSettings : {}),
   },
   page = "home",
   g,
@@ -474,11 +476,15 @@ addEventListener("pageshow",scheduleFit);
 window.visualViewport?.addEventListener("resize",scheduleFit);
 window.visualViewport?.addEventListener("scroll",scheduleFit);
 phoneMedia.addEventListener?.("change",scheduleFit);
-function notify(t) {
+function notify(t, duration=2850) {
   el("toast").textContent = t;
   el("toast").classList.add("on");
   clearTimeout(toastT);
-  toastT = setTimeout(() => el("toast").classList.remove("on"), 2850);
+  toastT = setTimeout(() => el("toast").classList.remove("on"), duration);
+}
+function targetWarning(message){
+  notify(message,600);
+  sound("wrong");
 }
 function syncSpeed43(){
   const button=topbar.querySelector('[data-do="speed"]');
@@ -787,13 +793,8 @@ function rules() {
   );
 }
 const scenery = [["雾隐峡谷","rift"],["落日圣坛","arena-f4a"],["绯月烬城","ember667"],["霓晶雷域","neon665"]];
-if(!cfg.twoMaps641){
-  cfg.scenery=cfg.scenery===2?1:0;
-  cfg.twoMaps641=true;
-  set("cfg",cfg);
-}
 if(!Number.isInteger(cfg.scenery)||!scenery[cfg.scenery]){
-  cfg.scenery=0;
+  cfg.scenery=1;
   set("cfg",cfg);
 }
 function backdrop(i){return "url(art/"+["map660","altar660","ember667","arena6651"][i]+".webp)"}
@@ -5557,11 +5558,11 @@ function undoHire(){
 function seatClick(j, committed = false) {
   if(armed?.hire){
     const h=armed.hire;
-    if(!h.victims.includes(j))return notify("该英雄不是合法目标");
+    if(!h.victims.includes(j))return targetWarning("该英雄不是合法目标");
     if(h.chosen.includes(j))h.chosen.splice(h.chosen.indexOf(j),1);
     else if(h.cap===1)h.chosen=[j];
     else if(h.chosen.length<h.cap)h.chosen.push(j);
-    else return notify("已达到目标上限");
+    else return targetWarning("已达到目标上限");
     showHire();return;
   }
   if (armed) {
@@ -5569,7 +5570,7 @@ function seatClick(j, committed = false) {
     let o = armed.op,
       idx = o.targets.findIndex((x) => x.target === j);
     if (idx < 0) {
-      notify("不满足距离或目标条件");
+      targetWarning("不满足距离或目标条件");
       return;
     }
     if(!committed && (o.action==="cast" && o.c?.id===72 || o.targets[idx].duel)){
@@ -5581,14 +5582,14 @@ function seatClick(j, committed = false) {
         showHire();
         return;
       }
-      return notify("没有可选的被杀目标");
+      return targetWarning("没有可选的被杀目标");
     }
     if (!committed && o.multi) {
       const indices = (armed.targets ??= []);
       if (indices.includes(idx)) indices.splice(indices.indexOf(idx), 1);
       else if (indices.length < (o.limit || o.targets.length))
         indices.push(idx);
-      else return notify("已达到目标上限");
+      else return targetWarning("已达到目标上限");
       if (!indices.length && armed.resetOptions){previewTargets(o,[]);return armed.resetOptions()}
       const ids = indices.map((i) => o.targets[i].target);
 
@@ -5668,7 +5669,7 @@ function seatClick(j, committed = false) {
 function toggle(i) {
   if (picked.includes(i)) picked = picked.filter((x) => x !== i);
   else {
-    if((input.windHurricane||input.lotus) && picked.length>=input.max)return notify("已达到目标上限");
+    if((input.windHurricane||input.lotus) && picked.length>=input.max)return targetWarning("已达到目标上限");
     if (picked.length >= input.max) picked.shift();
     picked.push(i);
   }
@@ -6538,5 +6539,6 @@ function revealSigns42(a){
     line.innerHTML+="　"+avatar(south.id)+" "+(pts[0]+Number(result>0))+" ∶ "+(pts[1]+Number(result<0))+" "+avatar(north.id);
   }
   animate(line, fade,{duration:190,delay:325,fill:"both"});
-  setTimeout(()=>{if(input===a&&!paused)sound("clap")},320);
+  const cue=south.id===0 && result ? (result>0?"correct":"wrong") : "clap";
+  setTimeout(()=>{if(input===a&&!paused && stage.isConnected)sound(cue)},325);
 }
