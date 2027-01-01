@@ -5064,9 +5064,9 @@ function effect(a) {
     const seat=el("seats").querySelector('[data-seat="'+target+'"]');
     const frame=seat?.querySelector(".standFrame");
     if(frame){
-      const slashHit=fx==="hit" && /杀(?:＋神秘牌)?$/.test(a.cause||"");
       seat.classList.add(fx==="absorb"?"graze25":"impact25");
-      if(slashHit){
+      if(a.shieldBreak)seat.classList.add("shieldBreakCut25");
+      else{
         const [cx,cy]=locationOf(frame.querySelector(".heroArt") || frame);
         const cut=document.createElement("div");
         cut.className="slashCut23";

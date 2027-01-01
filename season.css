@@ -2226,7 +2226,7 @@ body:before {
 #world .charge93{--chi:#4cceff}
 #world.judging #content:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse,#123736,#04171b 77%);z-index:14;pointer-events:auto}
 #world.judging #prompt{z-index:30}
-#world .seat:is(.impact25,.graze25):after{content:"";pointer-events:none;position:absolute;z-index:11;left:-111px;top:-106px;width:222px;height:7px;background:linear-gradient(90deg,transparent,#ff3024 11%,white,#ff2117 89%,transparent);border-radius:50%;box-shadow:0 0 13px 4px #ff1400,0 0 31px #e31508;rotate:-43deg;animation:cleave25 .54s both}
+#world .seat.graze25.shieldBreakCut25:after{content:"";pointer-events:none;position:absolute;z-index:11;left:-111px;top:-106px;width:222px;height:7px;background:linear-gradient(90deg,transparent,#ff3024 11%,white,#ff2117 89%,transparent);border-radius:50%;box-shadow:0 0 13px 4px #ff1400,0 0 31px #e31508;rotate:-43deg;animation:cleave25 .54s both}
 @keyframes cleave25{from{scale:0 1;transform-origin:100%}31%{scale:1 1;opacity:1}to{scale:1 .1;opacity:0}}
 #world :is(.ability.lit,.spellbtn[data-op],.held:is(.playable,.responding):not(.aimed)):not(.chosenLeaf *):not(.chosenLeaf){animation:ember25 1.9s ease-in-out infinite alternate}
 @keyframes ember25{from{box-shadow:0 0 3px 2px #35eb86,0 -3px 7px #0ed77870}to{box-shadow:0 0 5px 2px #8bffa8,3px -6px 12px #14ee83ad,-4px -10px 14px #30cc675c}}
