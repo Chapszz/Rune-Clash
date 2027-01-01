@@ -422,6 +422,8 @@ function stand(p) {
     "</strong></div>" +
     manaStrip(p) +
     hp(p) +
+    (!p.dead&&p.hp<=0&&!p.pendingSave?'<span class="critical27" data-hint="临死状态 · 等待救援，未获救则阵亡">临死状态</span>':"") +
+
     (p.id ? inventory(p) : "") +
     "</div>"
   );
@@ -1807,7 +1809,6 @@ function refresh(aimOnly = false) {
         j +
         '"><div class="ring"></div>' +
         stand(p) +
-        (!p.dead&&p.hp<=0&&!p.pendingSave?'<span class="critical27" data-hint="临死状态 · 等待救援，未获救则阵亡">临死状态</span>':"") +
         (p.dead || g.duo ? "" : j && j !== g.boss
           ? noteButton(j)
           : '<span class="myIdentity ' +
@@ -3548,12 +3549,23 @@ function resumeTask() {
 }
 let trail = [];
 
-function summary(a) {
+function observedToll(a){
+  return a.toll63 && a.who!==0 && a.target!==0;
+}
+function summary(a,tableOnly=false) {
   if(a.why && a.target!=null && a.why!=="清除火药桶" && (a.hand || a.requested) && ["counter","block","pass"].includes(a.fx))
     return avatar(a.who)+" 响应 "+responseOrigin(a)+(a.fx==="pass"?" 未打出 ":" 打出 ")+(a.as?rich(a.as)+" 作 ":a.virtual?"虚拟 ":"")+rich(a.hand||a.requested);
   if(a.tollFull || a.toll63){
     const giver=a.tollFull?a.target:a.who, receiver=a.tollFull?a.who:a.target;
     const face=a.offered||a.faces[0];
+    if(tableOnly===true && observedToll(a)){
+      const received=a.faces[0];
+      const from=name(g.ps[giver]),to=name(g.ps[receiver]);
+      const compact=from.length+to.length+face.length>7 || face!==received;
+      return '<strong class="tollNotice'+(compact?' compactToll':'')+'">讨金少女</strong>'+
+        avatar(giver)+esc(from)+(compact?'':' 交出')+'【'+esc(face)+'】 → '+avatar(receiver)+esc(to)+
+        (face===received?'':' 获得【'+esc(received)+'】');
+    }
     const choice=avatar(giver)+" 选择交出 "+rich(face)+" → "+avatar(receiver);
     return choice+(a.tollFull?" · "+esc(a.limit)+"已满，未转移":
       face!==a.faces[0]?" 获得 "+rich(a.faces[0]):"");
@@ -4328,7 +4340,7 @@ function tableReport653(a){
   }else if(a.fx==="luxCost")text=a.holders.map(([id,n])=>avatar(id)+" 护盾 −"+n).join("　");
   else if(a.shieldBreak)text=summary(a);
   else if(a.fx==="absorb")text=avatar(a.target)+" 护盾 −"+a.num;
-  else text=summary(a);
+  else text=summary(a,true);
   if(text && text!==bar.innerHTML)bar.innerHTML=text;
 }
 function rememberPlay(a) {
@@ -4818,7 +4830,8 @@ function effect(a) {
   if(fx==="rescueGold")ms=Math.round(ms*.74);
   if(fx==="revive" && a.text?.includes("金币买活"))ms=Math.round(ms*.84);
   if(fx==='recast')ms=Math.max(1150,Math.round((1950+Math.min(a.qty,6)*100)/cfg.speed));
-  if(a.toll63)ms=Math.max(530,Math.round((a.target===0?940:1390)/cfg.speed));
+  if(observedToll(a))ms=Math.round(2450/cfg.speed);
+  else if(a.toll63)ms=Math.max(530,Math.round((a.target===0?940:1390)/cfg.speed));
   if(fx==="coin")ms=Math.max(440,Math.round(750/cfg.speed));
   const timing=drawTiming(a,cfg.speed);
   if(timing)ms=timing.span;

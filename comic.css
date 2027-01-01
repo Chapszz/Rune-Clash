@@ -438,7 +438,7 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 @media(prefers-reduced-motion:reduce){#world .selectionHall .seatList>div.pickingNow,#world .selectionHall .pickingNow:after,#world .load581 .draftRole{animation:none}}
 
 #world.battle .seat>.effectRail,#world.battle .seat>.badges{z-index:40!important}
-#world.battle .seat>.critical27,#world.battle .seat>.seatTurn{z-index:13!important}
+#world.battle .standFrame>.critical27,#world.battle .seat>.seatTurn{z-index:13!important}
 #world.battle.war #fx::before,#world.battle.war #fx::after,#world.battle.war #fx i{display:none!important}
 #world.battle.war .inkTable:before{animation:none!important;opacity:.42}
 #world.battle.war .warEdges664{animation:edgeBreath 4.8s ease-in-out infinite alternate!important;opacity:.41;transform:none!important;filter:none!important}
@@ -469,3 +469,8 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 #world.battle.judging.gestureStage>#content>:not(#seatTimers),
 #world.battle.judging.gestureStage>:not(#content,#signs42,#judgmentInfo,#top,#layer,#cursor,#back){visibility:hidden!important;pointer-events:none!important}
 #world.battle.judging.gestureStage #seatTimers:not(.rpsTime){visibility:hidden}
+
+#world.battle .standFrame>.critical27{left:50%;top:50%;translate:-50% -50%}
+#world.battle #report653:has(.tollNotice){top:215px}
+#world.battle #report653 .tollNotice{color:#ffda55;letter-spacing:1px}
+#world.battle #report653:has(.compactToll){font-size:17px;gap:5px;padding-inline:33px;scale:.89;transform-origin:left center}
