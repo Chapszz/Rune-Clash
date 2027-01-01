@@ -617,7 +617,6 @@ function* runMatch(g,projection=null) {
   }
   function takeMystery(origin){
     const c=origin==="阶段神秘牌"?g.pile.pop():g.pile.shift();
-    if(c)g.onPileDraw?.();
     return c;
   }
   function* receive(p, c, rec = false, origin = "从牌堆") {
@@ -2091,7 +2090,7 @@ function* runMatch(g,projection=null) {
       yield event("deal", name(p) + " 购买 " + n + " 张神秘牌", p, null, {
         qty: n,
       });
-      for (let c of chosen) {remove(g.pile, c);g.onPileDraw?.()}
+      for (let c of chosen) remove(g.pile, c);
       empty();
       let gained = 0;
       for (let c of chosen)
@@ -2254,7 +2253,7 @@ function* runMatch(g,projection=null) {
           yield* markScout(x);
           let chosen = yield* pickM(x, pool, "宝藏发掘 · 选择一张神秘牌");
           remove(pool, chosen);
-          {remove(g.pile, chosen);g.onPileDraw?.()}
+          remove(g.pile, chosen);
           empty();
           yield event("refill", name(x) + " 通过宝藏发掘选取一张神秘牌", x, null, {
               treasure:true,
@@ -2361,7 +2360,7 @@ function* runMatch(g,projection=null) {
           g.pile.slice(0, 3),
           "密钥 · 选择一张，其余原序放回",
         );
-        {remove(g.pile, t);g.onPileDraw?.()}
+        remove(g.pile, t);
         empty();
         if (p !== me)
           yield event("refill", name(p) + " 选取一张神秘牌", p, null, {

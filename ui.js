@@ -1310,6 +1310,7 @@ function flight(a, ms) {
         : a.guardDraw
           ? "deliver guardMotion"
           : "deliver") +
+      (!a.transfer && !a.ordinary && !a.pool && !a.departures?.[i] ? " pileFlight" : "") +
       (a.toll63 ? " tollGift63" : "")+(docking ? ' dockSecret' : '') + (a.why==="阶段神秘牌"?" phaseDraw47":a.fx==="deal"?" purchase51":"") +
       '" style="--sx:' +
       (a.departures?.[i]?.[0]??x) +
@@ -1495,6 +1496,11 @@ function fanSnapshot(type) {
 }
 const cardMotions=new Set(["tollToSeat63","tollToFan63","fromOwner","coinReveal","flyFrom","showRecast","inspectPath","deckDraw","dealPurchase","gift","portraitGift","toLife","plantArc","mintTurn","prizeFlip","giftIn","deliver","guardFlight"]);
 world.addEventListener("animationstart",e=>{
+  if((e.target.classList.contains("pileFlight") && ["deliver","guardFlight"].includes(e.animationName)) ||
+     (e.animationName==="springArc" && e.target.classList.contains("springing"))){
+    const motion=e.target.getAnimations().find(m=>m.animationName===e.animationName);
+    if(motion)pileImpact(motion,e.animationName==="guardFlight" ? 0.18 : 0);
+  }
   if(e.animationName==="deliver"&&!paused){if(e.target.classList.contains("phaseDraw47"))sample("confirm41");sound(e.target.classList.contains("purchase51")?"slide51":"touchCard");return}
   if(!paused && cardMotions.has(e.animationName) && !e.target.closest(".pickTail") &&
     (e.animationName!=="coinReveal" || e.target.classList.contains("flipSteel")))sound("moveCard");
@@ -1599,8 +1605,10 @@ function settleFan(type, previous, keys) {
     if(steel)incoming.lastHand63=arrival;
     if(!steel){
       incoming.lastArrival51=arrival;
-      if(pendingRush.delete(key))
+      if(pendingRush.delete(key)){
+        if(!origin || origin.pilePick)pileImpact(arrival);
         secretRush669(leaf,Math.atan2(sy-y,sx-x),duration,delay);
+      }
       if(incoming.purchase || timing){
         const table=g;
         arrival.ready.then(()=>{
@@ -1681,21 +1689,29 @@ function previewTargets(op,ids){
     seat.querySelector(".standFrame")?.append(tag);
   }
 }
-let pileFrame=0;
-function pileImpact(){
-  if(pileFrame)return;
-  pileFrame=requestAnimationFrame(()=>{
-    pileFrame=0;
-    const pack=el("hud")?.querySelector(".pack");
-    if(!pack||page!=="match")return;
-    const [x,y]=locationOf(pack.lastElementChild||pack);
-    const lines=document.createElement("div");
-    lines.className="drawLines";
-    lines.style.cssText="left:"+x+"px;top:"+y+"px";
-    lines.innerHTML="<i></i><i></i><i></i>".repeat(2);
-    world.append(lines);
-    setTimeout(()=>lines.remove(),410);
-  });
+// Follow the rendered card, including stagger and the invisible lead-in of 护卫.
+function pileImpact(motion,hold=0){
+  const pack=el("hud")?.querySelector(".pack");
+  if(!pack||page!=="match")return;
+  const {delay,duration}=motion.effect.getTiming();
+  const launch=delay+duration*hold;
+  const [x,y]=locationOf(pack.lastElementChild||pack);
+  const lines=document.createElement("div");
+  lines.className="drawLines";
+  lines.style.cssText="left:"+x+"px;top:"+y+"px";
+  lines.innerHTML="<i></i><i></i><i></i>".repeat(2);
+  world.append(lines);
+  const pulses=lines.getAnimations({subtree:true});
+  for(const pulse of pulses){
+    pulse.effect.updateTiming({delay:launch});
+    pulse.playbackRate=motion.playbackRate;
+    if(motion.startTime!=null)pulse.startTime=motion.startTime;
+    else if(motion.currentTime!=null)pulse.currentTime=motion.currentTime;
+  }
+  const clear=()=>lines.remove();
+  if(pulses.length)pulses[0].finished.then(clear,clear);
+  else clear();
+  motion.finished.catch(clear);
 }
 let sampling=false;
 function monitorWar(){
@@ -2376,7 +2392,10 @@ function pickAction(key, i) {
         stage.querySelectorAll(".pickSlot")[id].firstElementChild,
       );
       if (draw) sources.steel.push(pt);
-      else if (a.opts[id].card) sources.secret.set(a.opts[id].card, pt);
+      else if (a.opts[id].card){
+        pt.pilePick=a.royalPick || /^(宝藏发掘|密钥)/.test(a.title);
+        sources.secret.set(a.opts[id].card,pt);
+      }
     }
   }
   stage.classList.add("leaving");
@@ -2893,7 +2912,7 @@ function stop() {
   world.querySelectorAll(".turnRibbon").forEach(node=>node.remove());
   el("skillDock39")?.remove();
   el("judgmentInfo")?.remove();
-  world.querySelectorAll(".scytheFlight,.barrelFlight,.parallel63,.gain62,.return62,.signFlash632,.slash653").forEach(node=>node.remove());
+  world.querySelectorAll(".drawLines,.scytheFlight,.barrelFlight,.parallel63,.gain62,.return62,.signFlash632,.slash653").forEach(node=>node.remove());
   floating.innerHTML = "";
   tip.innerHTML = "";
   armed = drag = null;
@@ -2950,7 +2969,6 @@ function loadGame(saved, remaining = null, ranked = !!saved?.ranked) {
     n = it.next(d);
   }
   // Set after replay so past draws don't animate on resume.
-  g.onPileDraw=pileImpact;
   g.onArrival=(id,card)=>{if(id===0)pendingRush.add(card)};
   if (!saved) {
     input = n.value;
@@ -3115,6 +3133,7 @@ function dispatch(n) {
   if(input.fx==="returnSlash")prepareReturn62(input);
   if(el("seatTimers"))el("seatTimers").replaceChildren();
   if(page==="match"){
+    world.classList.toggle("gestureStage",input.kind==="rps"||input.fx==="roll"||input.fx==="judgeWin");
     if(input.kind==="rps"||input.fx==="roll"){
       clearArrows();
       world.classList.add("judging");
