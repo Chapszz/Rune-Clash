@@ -2144,9 +2144,20 @@ function* runMatch(g,projection=null) {
     while(!p.boundEnd && p.hero===120 && p.windDue>0 && !p.dead && !p.returning && !result(ps)){
       const list=targets(p).filter(t=>canKill(p,t,true));
       if(!list.length){p.windDue=0;break}
-      const t=yield* choose(p,"斩钢闪 · 选择虚拟杀目标",list,x=>expert(p)?avoidStorm(p,x)?-80:followTarget(p,x,x.hand.length?0:dmg(p)+Number(p.ult),"wind")+(x.hand.length?0:6):g.ranked?(score(p,x)>0?score(p,x)+(!x.hand.length&&!ready(x,2)?7:0)+(x.hp+shields(x)<=2?3:0):-10):score(p,x)+1,true);
+      const rankWind=x=>expert(p)?avoidStorm(p,x)?-80:followTarget(p,x,x.hand.length?0:dmg(p)+Number(p.ult),"wind")+(x.hand.length?0:6):g.ranked?(score(p,x)>0?score(p,x)+(!x.hand.length&&!ready(x,2)?7:0)+(x.hp+shields(x)<=2?3:0):-10):score(p,x)+1;
+      let t,selected=null;
+      if(waiting(p) && wid(p)===15){
+        const opts=list.map(x=>option(name(x),x.id,rankWind(x),{target:x.id}));
+        opts.push(option("放弃",-1));
+        const choice=yield {kind:"multi",who:p.id,title:"斩钢闪 · 飓风 · 选择目标",opts,
+          windHurricane:true,min:1,max:Math.min(2,list.length),time:10,auto:list.length,def:aiBest(opts)};
+        if(Array.isArray(choice)){
+          selected=[...new Set(choice)].filter(i=>Number.isInteger(i)&&i>=0&&i<list.length).slice(0,2).map(i=>list[i]);
+          t=selected[0];
+        }else t=list[choice]; // Older games recorded two separate target decisions.
+      }else t=yield* choose(p,"斩钢闪 · 选择虚拟杀目标",list,rankWind,true);
       p.windDue--;
-      if(t)yield* slash(p,t,true,false,0,false,"斩钢闪");
+      if(t)yield* slash(p,t,true,false,0,false,"斩钢闪",selected);
     }
   }
   function* challenge(p,q,c,forced=false){

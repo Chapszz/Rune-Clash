@@ -528,3 +528,8 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 .gearSeats>div>span{display:block;position:relative;margin:-6px -2px 0;background:#0b0b1e;color:#fff5d3;font:italic 900 16px/24px var(--serif);white-space:nowrap;transform:rotate(-3deg);border-bottom:3px solid var(--side);clip-path:polygon(6% 0,100% 0,95% 100%,0 100%)}
 .gearSeats strong{font:inherit}
 .gearSeats .wideName{display:block;width:148%;margin-left:-24%;transform:scaleX(.68);font-size:15px}
+
+#world #signs42 .duelist42{--accent:#ff7664;top:89px;color:#ffefcd;font:italic 1000 28px/1.2 var(--serif);gap:15px;background:linear-gradient(105deg,#090d1bfb,#171322de);border-block:2px solid var(--accent);padding:5px 25px 5px 12px;clip-path:none;box-shadow:4px 5px #080917;pointer-events:none}
+#world #signs42 .south42{--accent:#54e2ff;top:780px}
+#world #signs42 .duelist42 .miniRef.person{width:72px;height:72px;flex:none;margin:0;border:3px solid var(--accent);box-shadow:0 0 10px #000;border-radius:5px}
+#world #signs42 .duelist42 b{text-shadow:2px 3px #000;letter-spacing:1px}

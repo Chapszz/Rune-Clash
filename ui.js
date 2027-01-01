@@ -2825,6 +2825,7 @@ function promptBox(a) {
 function updateSelection() {
   if (input.opts?.some((o) => o.target != null)) {
     const ids = picked.map((k) => input.opts[k]?.target);
+    if(input.windHurricane && g.forecastSlash)previewTargets({action:"virtual"},ids);
     document
       .querySelectorAll(".seat")
       .forEach((node) =>
@@ -2842,7 +2843,7 @@ function updateSelection() {
         ? "重铸"
         : picked.length === 0 && !input.min
           ? "放弃"
-          : "确定") +
+          : input.windHurricane?"确认":"确定") +
       "　" +
       picked.length +
       " / " +
@@ -5619,6 +5620,7 @@ function seatClick(j, committed = false) {
 function toggle(i) {
   if (picked.includes(i)) picked = picked.filter((x) => x !== i);
   else {
+    if(input.windHurricane && picked.length>=input.max)return notify("已达到目标上限");
     if (picked.length >= input.max) picked.shift();
     picked.push(i);
   }
@@ -6420,7 +6422,7 @@ function showJudgment(a) {
   const hero = H[owner.hero];
   const card = Object.values(M).find(c => c.n === title);
   const skill = hero.skills.findIndex(row => row[0] === title);
-  const key = owner.id + "/" + owner.hero + "/" + title;
+  const key = owner.id + "/" + owner.hero + "/" + a.why;
   const previous = el("judgmentInfo");
   if (previous?.dataset.source === key) return;
   previous?.remove();
@@ -6435,7 +6437,7 @@ function showJudgment(a) {
   const opponent = g.ps[a.kind === "rps" ? (a.secondRoll ? a.who : a.opponent) : a.target];
   const players = hero.n + "  对  " + H[opponent.hero].n;
   panel.innerHTML = '<header>'+art+'<div><small>'+esc(label)+'</small><strong>'+esc(title)+'</strong></div></header>'+
-    '<p>'+esc(rule)+'</p><footer>'+esc(players)+'</footer>';
+    '<p>'+esc(rule)+'</p><footer>'+esc(players)+(title==="傲慢赌徒"?"<br>"+esc(a.why.slice(title.length).trim()):"")+'</footer>';
   world.append(panel);
 }
 
@@ -6444,9 +6446,9 @@ function signChoices42(a,spectator=false){
   if(el("signs42"))return;
   const stage=document.createElement("section");
   stage.id="signs42";
-  const why=a.why||"判定",title=why.split(" ")[0],op=a.opponent;
-  stage.innerHTML='<header>'+rich(title)+' '+esc(why)+'</header>'+
-    '<div class="north42">'+avatar(op)+' '+esc(name(g.ps[op]))+'</div><div class="answer42"></div>'+
+  const north=a.opponent,south=a.kind==="rps"?a.who:(north===a.who?a.target:a.who);
+  const player=(side,id)=>'<div class="duelist42 '+side+'">'+avatar(id)+'<b>'+esc(name(g.ps[id]))+'</b></div>';
+  stage.innerHTML=player("north42",north)+player("south42",south)+'<div class="answer42"></div>'+
     '<div class="result42">'+(spectator?"等待双方选择":"选择手势")+'</div>'+
     '<div class="choices42">'+(spectator?"":gestures.map((t,i)=>'<button data-do="ans:'+i+'" aria-label="'+t+'">'+handSign(i)+'</button>').join(""))+'</div>';
   world.append(stage);
@@ -6469,7 +6471,7 @@ function revealSigns42(a){
       else animate(b, [{translate:"0 0"},{translate:dx+"px 0"}],{duration:375,fill:"both",easing:"cubic-bezier(.42,0,.2,1)"});
     }
   }else{
-    row.innerHTML='<div>'+handSign(south.play)+'<span>'+avatar(south.id)+'</span></div>';
+    row.innerHTML='<div>'+handSign(south.play)+'</div>';
     animate(row, fade,{duration:315});
   }
   const line=stage.querySelector(".result42");
