@@ -1019,6 +1019,16 @@ function* runMatch(g,projection=null) {
       }
       return;
     }
+    if(type==="弩炮"){
+      outgoingHit(from,p,source,barrelNo);
+      onImpact?.();
+      yield event("absorb",name(from)+" 使用【钢铁弩炮】摧毁"+name(p)+"的 "+n+" 点护盾",from,p,{num:n,shieldBreak:true});
+      if(from.hero===101 && !from.ult && from!==p){
+        from.stack+=n;
+        yield event("ability","契约 +"+n,from,p,{layers:from.stack});
+      }else yield* afterDamage(from,p,n,{spell:true,shieldOnly:true});
+      return;
+    }
     const impactId=++impactSerial;
     let slashExtra=0,absorbed=0;
     function consumeShield(){
@@ -1069,13 +1079,14 @@ function* runMatch(g,projection=null) {
       }
       if(attack)slashExtra=Math.max(0,n-1);
       if(shields(p)){
-        if(p.hero===104)p.harmed=true;
         absorbed=Math.min(n,shields(p));
         n-=absorbed;
         if(!n || p.vessel){
         consumeShield();
+        outgoingHit(from,p,source,barrelNo);
         onImpact?.();
         yield event("absorb",name(p)+(barrelNo?" 火药桶 · 护盾抵挡 ":" 护盾抵挡 ")+absorbed+" 点伤害",from,p,{slashTotal:slashExtra+1,slashExtra:n?0:slashExtra,num:absorbed,overflow:n>0,barrelNo,impactId,originSkill:source});
+        yield* afterDamage(from,p,absorbed,{attack,spell,echo,windHit,shieldOnly:true});
         if(!n)return;
         }
       }
@@ -1110,9 +1121,8 @@ function* runMatch(g,projection=null) {
     const fracture=attack && from && wid(from)===122 && n<p.hp ? n : 0;
     if(fracture)p.fractures=(p.fractures||0)+fracture;
     const dealt=Math.min(n,p.hp);
-    if(!loss && dealt>0 && from?.hero===88 && source!==H[88].skills[1][0])from.ult=false;
+    if(!loss && dealt>0)outgoingHit(from,p,source,barrelNo);
     onImpact?.();
-    if(dealt && from?.hero===104 && source==="势不可挡" && !barrelNo)p.skipActionBy=from.id;
     p.hp = Math.max(0, p.hp - n);
     if(!p.hp&&batch)p.pendingSave=true;
     p.wounded = true;
@@ -1155,9 +1165,16 @@ function* runMatch(g,projection=null) {
     if(fatal && batch)batch.set(p,[from,0]);
     else if (fatal) yield* save(p, from, false, followDraw);
     if (loss) return;
+    yield* afterDamage(from,p,dealt+absorbed,{attack,spell,echo,windHit,fatal});
+  }
+  function outgoingHit(from,p,source,barrelNo){
+    if(from?.hero===88 && source!==H[88].skills[1][0])from.ult=false;
+    if(from?.hero===104 && source==="势不可挡" && !barrelNo)p.skipActionBy=from.id;
+  }
+  function* afterDamage(from,p,points,{attack=false,spell=false,echo=false,windHit=false,fatal=false,shieldOnly=false}={}){
     if(from && !from.dead && from!==p){
       if(from.hero===135 && spell && from.id===g.active && !from.spin.includes(p.id))from.spin.push(p.id);
-      if(from.hero===133 && !loss && dealt>0){
+      if(from.hero===133 && points>0){
         if(!frame.viBonus?.has(from.id)){
           (frame.viBonus??=new Set()).add(from.id);
           from.viShield=(from.viShield||0)+1;
@@ -1177,11 +1194,11 @@ function* runMatch(g,projection=null) {
         }
       }
     }
-    if(!fatal && !p.dead)yield* retaliation(p);
-    if (!fatal && !p.dead && !p.returning) {
+    if(!shieldOnly && !fatal && !p.dead)yield* retaliation(p);
+    if (!shieldOnly && !fatal && !p.dead && !p.returning) {
       if (p.hero === 101 && ((!p.ult))) {
-        p.stack += n;
-        yield event("ability", "契约 +" + n, p, p, { layers: p.stack });
+        p.stack += points;
+        yield event("ability", "契约 +" + points, p, p, { layers: p.stack });
       }
       if (p.hero === 89) {
         let q = yield* choose(
@@ -1208,7 +1225,7 @@ function* runMatch(g,projection=null) {
       )
         yield* hurt(p, from, 1, "技", false, "狂沙猛攻");
     }
-    if ((p.hp>0 && p.hero === 94 && attack && !p.dead && !p.returning))
+    if (!shieldOnly && (p.hp>0 && p.hero === 94 && attack && !p.dead && !p.returning))
       yield* draw(p, 1, "护卫");
     if (from && !from.dead) {
       if (from.hero === 88 && (attack || spell)) {
@@ -1220,8 +1237,8 @@ function* runMatch(g,projection=null) {
         from.untouch = true;
         yield event("ability", "阿尔法突袭", from, from);
       }
-      if (from.hero === 93 && echo && attack && n >= 2) from.repeat.push(p.id);
-      if (attack && wid(from) === 61) yield* heal(from,dealt);
+      if (from.hero === 93 && echo && attack && points >= 2) from.repeat.push(p.id);
+      if (attack && wid(from) === 61) yield* heal(from,points);
       if (p.hp>0 && attack && wid(from) === 59 && !p.dead)
         yield* dismantle(from, p, true);
       if ((from.hero === 111) && spell) {
@@ -1234,7 +1251,7 @@ function* runMatch(g,projection=null) {
       const bard=living().find(x=>x.hero===100);
       const stacks=from.bardStacks||0;
       const interrupt=stacks===2 && from.id===g.active && g.stage!=="结束";
-      if(bard && bard!==from && from!==p && stacks<3 && !(fatal && bard===p) &&
+      if(!shieldOnly && bard && bard!==from && from!==p && stacks<3 && !(fatal && bard===p) &&
          visible(bard,from) && (waiting(bard)||(!ally(bard,from)&&score(bard,from)>0)) &&
          (yield* yes(bard,"星体束缚 · 令"+name(from)+["下次少摸 1 张手牌","下次再少摸 1 张神秘牌",interrupt?"立即结束回合并跳过下次摸牌阶段":"跳过下次摸牌阶段"][stacks]+"？",score(bard,from)))){
         from.bardSource=bard.id;
@@ -1252,6 +1269,7 @@ function* runMatch(g,projection=null) {
       yield event("ability","狂风绝息斩"+(gain?" · 回复 1 点护盾":""),from,p,{skillName:"狂风绝息斩",shieldGain:+gain,restored:true,shieldTo:from.id});
       if(!(yield* evade(p,from,"狂风绝息斩")))yield* hurt(from,p,1,"技",false,"狂风绝息斩");
     }
+    if(shieldOnly)return;
     let senna = living().find((x) => x.hero === 111 && x !== p && x !== from);
     if (
       (senna &&
@@ -2407,7 +2425,7 @@ function* runMatch(g,projection=null) {
         q.fixedShield=0;
         yield* strip(q,"armor",p);
         if(bonusShield(q))removeLight(q,bonusShield(q));
-        if(broken)yield event("absorb",name(p)+" 使用【钢铁弩炮】摧毁"+name(q)+"的 "+broken+" 点护盾",p,q,{num:broken,shieldBreak:true});
+        if(broken)yield* hurt(p,q,broken,"弩炮",false,d.n);
         break;
       }
       case 45: {

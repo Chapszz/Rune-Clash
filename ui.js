@@ -3157,7 +3157,7 @@ function scoutCue(a){
     </svg>`;
     world.append(mark);
     mark.onanimationend=e=>{if(e.target===mark)mark.remove()};
-    setTimeout(()=>mark.remove(),1000);
+    setTimeout(()=>mark.remove(),1250);
   };
   voiceEvent(a,show);
   if(!shown)setTimeout(show,180);

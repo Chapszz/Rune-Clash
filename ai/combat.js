@@ -117,6 +117,7 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
   if(p.h.eagle && q.scouted && !s.blindSpent && hit>0 && kind!=="life"){amount++;s.blindSpent=true;} if (kind !== 'life' && q.armor === 38 && !pierce && !p.h.plasma) amount = Math.min(1, amount);
   const absorbed = kind === 'life' ? 0 : Math.min(amount, q.shield);
   const actual = Math.min(q.hp, amount - absorbed);
+  const dealt = absorbed + actual;
   const blocked = slash ? 1-hit : 0;
   const force = slash && s.weapon === 52 && s.cash >= 2 && hit < 1 && actual>0 &&
     (s.twin || q.hp<=actual || s.hp>2 || s.cash-2>=p.cost || p.owned.some((c,i)=>c.id===21&&!s.slots.includes(i)));
@@ -130,15 +131,15 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
   const focus = q.governor && p.role === '反派';
   const pressure = 1 + Math.min(1, q.attitude / 14) + (focus ? 3.5 : 0) + (v.nextEnemy?.id === q.id ? 0.75 : 0);
   let value = absorbed * 1.5 + actual * (2.8 + pressure);
-  if(hit>=.5 && actual && kind!=="life" && p.h.punch){
+  if(hit>=.5 && dealt && kind!=="life" && p.h.punch){
     if(!s.viBonus){s.viBonus=true;value+=1.8+Number(!v.attr&&s.cash<6)+1.3*Number(v.deck>0)}
     if(!s.viSpent && s.energy>0 && q.hp>actual){
       s.viSpent=true;
-      value+=(q.hp-actual===1?6:2.6);
+      value+=(q.hp+q.shield-dealt===1?6:2.6);
       s.energy--;
     }
   }
-  if(hit>=.5 && actual && spell && p.h.berserker)q.exposedToSpin=true;
+  if(hit>=.5 && dealt && spell && p.h.berserker)q.exposedToSpin=true;
   
   if(q.h.berserker && actual && actual<q.hp)value-=actual*1.2;
   if(actual && kind!=="life" && kind!=="song" && !v.attr){
@@ -185,9 +186,11 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
       if (q.hp <= 0) s.stop = true;
       if(q.hp>0 && q.h.berserker)q.attack+=actual;
       if(q.hp>0 && q.hero===89)q.shield++;
-      if(q.hp>0 && q.h.contract && !q.ult)q.stack+=actual;
+      if(q.hp>0 && q.h.contract && !q.ult)q.stack+=dealt;
       if(q.hp>0 && q.h.guard && slash && !v.attr && q.cards<6){q.cards++;q.face=null}
-      const heal = Math.min(p.limit - s.hp, restoreOnHit(v, spell || slash && (s.power || s.twin), slash ? s.weapon : 0, actual));
+    }
+    if(dealt){
+      const heal = Math.min(p.limit - s.hp, restoreOnHit(v, spell || slash && (s.power || s.twin), slash ? s.weapon : 0, dealt));
       if (heal > 0) {
         s.hp += heal;
         value += heal * 2.3;
@@ -212,7 +215,7 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
   if(slash && q.h.plasma && hit<1)value-=(1-hit)*(q.ult?.6:1.25);
   if(slash && q.h.scythe && v.deck)value-=(1-hit)*1.1;
   if(actual && hit>0 && actual<beforeHP){
-    if(q.h.contract&&!q.ult)value-=hit*actual*1.35;
+    if(q.h.contract&&!q.ult)value-=hit*dealt*1.35;
     if(q.hero===89)value-=hit*1.6;
     if(q.h.berserker&&q.cards>=2)value-=hit*1.4;
   }
