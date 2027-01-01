@@ -1589,8 +1589,9 @@ function settleFan(type, previous, keys) {
     const [sx, sy, width] =
       origin || (steel ? [spots[0][0], spots[0][1] - 116, 66] : [800, 85, 94]);
     const timing=drawTiming(input,cfg.speed);
-    const delay=sequence++ * (timing?.step ?? (!steel && input.purchase ? 105 : 72)),
-      duration=(input.who===0 && kaynDraw(input) ? (steel?1010:kaynDraw(input)) : null) ?? timing?.duration ?? (input.why==="形态切换"?Math.max(720,Math.round(960/cfg.speed)):!steel&&(input.guardDraw||["巨神之力","护卫"].includes(input.why))?685:input.peacePair ? 760 : origin?.handoff63 ? 485 : origin ? 690 : 860);
+    const faster=!steel && input.who===0 && fastSkillDraw(input);
+    const delay=sequence++ * (faster?58:timing?.step ?? (!steel && input.purchase ? 105 : 72)),
+      duration=faster?(input.why==="凝汇"?688:548):(input.who===0 && kaynDraw(input) ? (steel?1010:kaynDraw(input)) : null) ?? timing?.duration ?? (input.why==="形态切换"?Math.max(720,Math.round(960/cfg.speed)):!steel&&(input.guardDraw||["巨神之力","护卫"].includes(input.why))?685:input.peacePair ? 760 : origin?.handoff63 ? 485 : origin ? 690 : 860);
     const incoming=input;
     if(!steel && timing && sequence===1 && !incoming.confirmed){
       incoming.confirmed=true;
@@ -1653,7 +1654,7 @@ function settleFan(type, previous, keys) {
       }
       animate(back, 
         [{ transform: "rotateY(0)" }, { transform: "rotateY(90deg)" }],
-        { duration: 210, delay: delay + 295, fill: "both" },
+        { duration: faster?168:210, delay: delay + (faster?236:295), fill: "both" },
       ).onfinish = () => back.remove();
     }
   });
@@ -3148,6 +3149,7 @@ function scoutCue(a){
   voiceEvent(a,show);
   if(!shown)setTimeout(show,180);
 }
+const lotusFirst=new WeakMap();
 function dispatch(n) {
   while(!n.done && n.value.fx==="scout"){
     if(page==="match")scoutCue(n.value);
@@ -3173,6 +3175,17 @@ function dispatch(n) {
   }
   const previous=input;
   input = n.value;
+  if(input.fx==="ability" && input.skillName==="死亡莲华"){
+    if(input.recipients?.length===2)lotusFirst.set(g,input);
+    else lotusFirst.delete(g);
+  }
+  if(input.originSkill==="死亡莲华" && (input.fx==="hit" || input.fx==="absorb")){
+    const cast=lotusFirst.get(g);
+    if(cast && input.who===cast.who && input.target!==cast.who){
+      input.lotusFollow=input.target===cast.recipients[0];
+      lotusFirst.delete(g);
+    }
+  }
   if (input.fx === "endTurn") {
     // Keep the journal in order while teleport determines the next seat.
     waiting=false;
@@ -4392,7 +4405,9 @@ function logRow(a) {
   if(e.fx==="flashResolved")text=who+" 闪现生效 · 抵消【"+esc(e.original)+"】";
   if(e.fx==="ability" && e.skillName && !e.shieldGain && e.target!=null && e.target!==e.who && !e.recipients?.length && e.spellId==null)text+=" → "+to;
   if(e.formChange)text=who+" "+esc(e.text);
-  if(e.fx==="ability" && e.detail && e.spellId==null)text+=" · "+esc(e.detail);
+  if(e.fx==="ability" && e.skillName==="死亡莲华" && e.recipients?.length)
+    text=who+" 死亡莲华 → "+e.recipients.map(avatar).join("");
+  else if(e.fx==="ability" && e.detail && e.spellId==null)text+=" · "+esc(e.detail);
   if(e.fx==="hit" && e.originSkill && !e.cause?.includes(e.originSkill))text+=" · "+esc(e.originSkill);
   if(e.afterHP!=null)text+="<small>剩余 "+e.afterHP+" 血 · "+e.afterShield+" 盾</small>";
   row.innerHTML = '<span class="eventRow">' + text + "</span>";
@@ -4664,7 +4679,7 @@ function abilityPanel(a) {
   const targets = [
     ...new Set(a.recipients?.length ? a.recipients : [a.target]),
   ].filter((id) => id != null && id !== p.id);
-  const text = a.mirrorBlock?"本次伤害无效":a.failedBail?"未完成击杀，直接阵亡":a.layers
+  const text = title==="死亡莲华"?"自身与所选目标各受 1 点伤害":a.mirrorBlock?"本次伤害无效":a.failedBail?"未完成击杀，直接阵亡":a.layers
     ? "契约累计 " + a.layers + " 层"
     : a.fx === "draw"
         ? "摸 " + a.qty + " 张" + (a.ordinary ? "手牌" : "神秘牌")
@@ -4866,6 +4881,11 @@ function fanSound(a,arrival){
     }
   },()=>{});
 }
+function fastSkillDraw(a){
+  if(a.ordinary || a.transfer)return false;
+  return (a.hero===94 && (a.guardDraw || (a.fx==="draw" && a.why==="护卫"))) ||
+    (a.hero===106 && a.fx==="draw" && (a.why==="巨神之力" || a.why==="凝汇"));
+}
 function kaynDraw(a){
   if(a?.fx!=="draw" || a.hero!==130 || a.transfer || !a.qty)return;
   if(a.why==="暗裔魔镰" && a.fixedFace==="闪")return Math.max(630,Math.round(940/cfg.speed));
@@ -5001,6 +5021,7 @@ function effect(a) {
   else if(a.guardDraw || fx==="draw"&&!a.ordinary&&["巨神之力","护卫"].includes(a.why))ms=Math.round(ms*.82);
   else if(["drop","hit","absorb","ability","draw"].includes(fx)&&!a.transfer&&!a.purchase)ms=Math.round(ms*.955);
   if(a.why==="形态切换" && fx==="draw")ms=Math.max(850,Math.round(1150/cfg.speed));
+  if((a.lotusFollow && !quick) || (who!==0 && fastSkillDraw(a)))ms=Math.round(ms*.8);
   if(kaynDraw(a) && !a.ordinary)ms=kaynDraw(a);
   if(fx==="drop")ms=Math.round(ms*.965);
   if(fx==="block" && a.hand==="闪" && !panel && !a.skillName && a.spellId==null)
@@ -5355,7 +5376,7 @@ function effect(a) {
     enqueueVisual(
       a,
       html,
-      fx==="heal"?ms:shortCue ? Math.min(ms,910/cfg.speed)+(fx==="hit"&&a.num===1?115:0) : cfg.speed===2.5 ? Math.max(310,ms) : a.hero===103 && a.skillName==="枪火谈判" ? 680 : fx==="block" && a.hand==="闪" && !panel ? Math.max(1350,Math.min(1850,ms)) : Math.max(1450, Math.min(ms, panel ? 3250 : a.card ? 1700 : 1950)),
+      fx==="heal"?ms:shortCue ? (Math.min(ms,910/cfg.speed)+(fx==="hit"&&a.num===1?115:0))*(a.lotusFollow ? .8 : 1) : cfg.speed===2.5 ? Math.max(310,ms) : a.hero===103 && a.skillName==="枪火谈判" ? 680 : fx==="block" && a.hand==="闪" && !panel ? Math.max(1350,Math.min(1850,ms)) : Math.max(1450, Math.min(ms, panel ? 3250 : a.card ? 1700 : 1950)),
     );
     const travel=landing644(a);
     if(travel){

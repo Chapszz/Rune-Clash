@@ -1562,7 +1562,7 @@ function* runMatch(g,projection=null) {
             .sort((a,b)=>opts[b].score-opts[a].score)[0];
           if(other!=null)def.push(other);
         }
-        const choice=yield {kind:"multi",who:p.id,title:"死亡莲华 · 选择 1 至 2 名目标，自己和每名目标各受 1 点伤害",
+        const choice=yield {kind:"multi",who:p.id,title:"死亡莲华 · 选择 1～2 名目标",
           opts,min:1,max:Math.min(2,list.length),time:10,lotus:true,def,auto:list.length};
         const ids=Array.isArray(choice)?choice:[choice];
         const chosen=[...new Set(ids)].filter(i=>Number.isInteger(i)&&i>=0&&i<list.length).slice(0,2).map(i=>list[i]);
