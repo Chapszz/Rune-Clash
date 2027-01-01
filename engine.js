@@ -884,11 +884,11 @@ function* runMatch(g,projection=null) {
       [...loot.hand, ...loot.m, loot.weapon, loot.armor].filter(Boolean),
     );
     for (const x of living())
-      if ((x.hero === 88 || ((x.hero === 92))) && p.hitBy.includes(x.id)) x.ult = false;
+      if (x.hero === 92 && p.hitBy.includes(x.id)) x.ult = false;
     if (from && from !== p && !from.dead) {
       from.kills++;
       if (from.hero === 90) yield event("ability", "利刃冲击", from);
-      if ([88, 92].includes(from.hero)) from.ult = false;
+      if (from.hero === 92) from.ult = false;
       if (from.hero === 99 && from.unlimited) from.keepBlood = true;
     }
     {
@@ -1110,6 +1110,7 @@ function* runMatch(g,projection=null) {
     const fracture=attack && from && wid(from)===122 && n<p.hp ? n : 0;
     if(fracture)p.fractures=(p.fractures||0)+fracture;
     const dealt=Math.min(n,p.hp);
+    if(!loss && dealt>0 && from?.hero===88 && source!==H[88].skills[1][0])from.ult=false;
     onImpact?.();
     if(dealt && from?.hero===104 && source==="势不可挡" && !barrelNo)p.skipActionBy=from.id;
     p.hp = Math.max(0, p.hp - n);
@@ -1549,16 +1550,23 @@ function* runMatch(g,projection=null) {
     if (played && k === D && p.hero === 88 && !p.ult && !p.dead) {
       const list = targets(p);
       if (list.length) {
-        const target = yield* choose(
-          p,
-          "死亡莲华 · 选择另一名英雄，双方各受 1 点伤害",
-          list,
-          (x) => expert(p) ? (p.hp+shields(p)>1 && score(p,x)>0 && !ready(x,2)
+        const rankLotus = (x) => expert(p) ? (p.hp+shields(p)>1 && score(p,x)>0 && !ready(x,2)
             ? followTarget(p,x,1,"skill")-(p.hp<=2 && !shields(p)?12:4)-(x.hp+shields(x)>1?12:0) : -20)
-            : g.ranked ? (p.hp+shields(p)>1&&score(p,x)>0 ? score(p,x)+(x.hp+shields(x)===1&&!ready(x,2)?12:0)-(p.hp===2?5:0):-20) : (p.hp > 1 ? score(p, x) : -20),
-          true,
-        );
-        if (target) yield* skill(p, 1, [target], true);
+            : g.ranked ? (p.hp+shields(p)>1&&score(p,x)>0 ? score(p,x)+(x.hp+shields(x)===1&&!ready(x,2)?12:0)-(p.hp===2?5:0):-20) : (p.hp > 1 ? score(p, x) : -20);
+        const opts=list.map(x=>option(name(x),x.id,rankLotus(x),{target:x.id}));
+        opts.push(option("放弃",-1));
+        const first=aiBest(opts),def=[];
+        if(first<list.length && (!expert(p)||opts[first].score>0)){
+          def.push(first);
+          const other=list.map((x,i)=>i).filter(i=>i!==first && score(p,list[i])>0 && !ready(list[i],2))
+            .sort((a,b)=>opts[b].score-opts[a].score)[0];
+          if(other!=null)def.push(other);
+        }
+        const choice=yield {kind:"multi",who:p.id,title:"死亡莲华 · 选择 1 至 2 名目标，自己和每名目标各受 1 点伤害",
+          opts,min:1,max:Math.min(2,list.length),time:10,lotus:true,def,auto:list.length};
+        const ids=Array.isArray(choice)?choice:[choice];
+        const chosen=[...new Set(ids)].filter(i=>Number.isInteger(i)&&i>=0&&i<list.length).slice(0,2).map(i=>list[i]);
+        if(chosen.length)yield* skill(p,1,clockwise(p,chosen),true);
       }
     }
 
@@ -3087,9 +3095,11 @@ function* runMatch(g,projection=null) {
       case 88:
 
         yield* hurt(p, p, 1, "技", false, d[0]);
-        yield targetCue(p,q,d[0]);
-        if (!(yield* evade(q, p, d[0])))
-          yield* hurt(p, q, 1, "技", false, d[0]);
+        for(const t of list){
+          if(t.dead || t.returning)continue;
+          yield targetCue(p,t,d[0]);
+          if (!(yield* evade(t,p,d[0])))yield* hurt(p,t,1,"技",false,d[0]);
+        }
         break;
       case 89: {
         // Choose both layers before charging either one. No extra stop

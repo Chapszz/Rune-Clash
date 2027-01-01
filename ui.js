@@ -1321,7 +1321,7 @@ function flight(a, ms) {
           ? "deliver guardMotion"
           : "deliver") +
       (!a.transfer && !a.ordinary && !a.pool && !a.departures?.[i] ? " pileFlight" : "") +
-      (a.toll63 ? " tollGift63" : "")+(docking ? ' dockSecret' : '') + (a.why==="阶段神秘牌"?" phaseDraw47":a.fx==="deal"?" purchase51":"") +
+      (a.toll63 ? " tollGift63" : "")+(docking ? ' dockSecret' : '') + (docking && kaynDraw(a) ? " kaynStep" : "") + (a.why==="阶段神秘牌"?" phaseDraw47":a.fx==="deal"?" purchase51":"") +
       '" style="--sx:' +
       (a.departures?.[i]?.[0]??x) +
       "px;--sy:" +
@@ -1512,6 +1512,7 @@ world.addEventListener("animationstart",e=>{
     const motion=e.target.getAnimations().find(m=>m.animationName===e.animationName);
     if(motion)pileImpact(motion,e.animationName==="guardFlight" ? 0.18 : 0);
   }
+  if(e.animationName==="deliver" && !paused && e.target.classList.contains("kaynStep"))sound("draw");
   if(e.animationName==="deliver"&&!paused){if(e.target.classList.contains("phaseDraw47"))sample("confirm41");sound(e.target.classList.contains("purchase51")?"slide51":"touchCard");return}
   if(!paused && cardMotions.has(e.animationName) && !e.target.closest(".pickTail") &&
     (e.animationName!=="coinReveal" || e.target.classList.contains("flipSteel")))sound("moveCard");
@@ -1589,7 +1590,7 @@ function settleFan(type, previous, keys) {
       origin || (steel ? [spots[0][0], spots[0][1] - 116, 66] : [800, 85, 94]);
     const timing=drawTiming(input,cfg.speed);
     const delay=sequence++ * (timing?.step ?? (!steel && input.purchase ? 105 : 72)),
-      duration=timing?.duration ?? (input.why==="形态切换"?Math.max(720,Math.round(960/cfg.speed)):!steel&&(input.guardDraw||["巨神之力","护卫"].includes(input.why))?685:input.peacePair ? 760 : origin?.handoff63 ? 485 : origin ? 690 : 860);
+      duration=(input.who===0 && kaynDraw(input) ? (steel?1010:kaynDraw(input)) : null) ?? timing?.duration ?? (input.why==="形态切换"?Math.max(720,Math.round(960/cfg.speed)):!steel&&(input.guardDraw||["巨神之力","护卫"].includes(input.why))?685:input.peacePair ? 760 : origin?.handoff63 ? 485 : origin ? 690 : 860);
     const incoming=input;
     if(!steel && timing && sequence===1 && !incoming.confirmed){
       incoming.confirmed=true;
@@ -1628,8 +1629,8 @@ function settleFan(type, previous, keys) {
             sound("slide51",Math.max(0,delay-(arrival.currentTime||0))/1000);
           }
         },()=>{});
-      }else if(sequence===1 && !incoming.peacePair)sound("moveCard");
-    }else if(sequence===1)sound("moveCard");
+      }else if(sequence===1 && !incoming.peacePair)fanSound(incoming,arrival);
+    }else if(sequence===1)fanSound(incoming,arrival);
     const known=steel && input.fx==="draw" && !input.transfer && (input.fixedFace || (input.who===0 && key));
     if(!origin && known){
       const face=document.createElement("span");
@@ -1682,7 +1683,7 @@ function syncInventory63(p){
         a.onDock51=display;
         // Covers a fast replay/skip path that doesn't create a flight.
         setTimeout(()=>{if(a.onDock51===display){delete a.onDock51;display()}},1300);
-      }else setTimeout(display,["赏金","悬赏令"].includes(a.why)?60:(drawTiming(a,cfg.speed)?.span??610));
+      }else setTimeout(display,kaynDraw(a)??(["赏金","悬赏令"].includes(a.why)?60:(drawTiming(a,cfg.speed)?.span??610)));
     }else if(!(a.fx==="inspect" && a.who===p.id && !a.success))display();
   }
   rise(m-old.m,true);
@@ -2843,7 +2844,7 @@ function updateSelection() {
         ? "重铸"
         : picked.length === 0 && !input.min
           ? "放弃"
-          : input.windHurricane?"确认":"确定") +
+          : (input.windHurricane||input.lotus)?"确认":"确定") +
       "　" +
       picked.length +
       " / " +
@@ -4545,7 +4546,7 @@ function forgePulse(a){
   animate(slot, [{filter:"brightness(1)"},{filter:"brightness(2.2) drop-shadow(0 0 10px #ffca50)",scale:1.13,offset:.22},{filter:"brightness(1)",scale:1}],{duration:950});
 }
 function playCue(a){
- if(a.armorBreakBy!=null || a.shieldBreak)return "silent26";
+ if(a.armorBreakBy!=null || a.shieldBreak || kaynDraw(a))return "silent26";
  if(["blast","revive","rescueGold"].includes(a.fx))return "silent26";
  if(a.fx==="equip")return a.acquired?"equip":"silent26";
  if(a.fx==="card"&&!a.barrel&&["武器","防具"].includes(M[a.card?.id]?.type))return "equip";
@@ -4855,6 +4856,21 @@ function bountyFlight63(a){
   }
   return html;
 }
+function fanSound(a,arrival){
+  if(!kaynDraw(a))return sound("moveCard");
+  const table=g;
+  arrival.ready.then(()=>{
+    if(table===g && page==="match" && !paused){
+      if(!a.ordinary)sound("draw");
+      sound("moveCard");
+    }
+  },()=>{});
+}
+function kaynDraw(a){
+  if(a?.fx!=="draw" || a.hero!==130 || a.transfer || !a.qty)return;
+  if(a.why==="暗裔魔镰" && a.fixedFace==="闪")return Math.max(630,Math.round(940/cfg.speed));
+  if(a.why==="掠影步" && !a.ordinary)return a.who===0?650:cfg.speed===1?1100:cfg.speed===2.5?610:800;
+}
 function scytheFlight(a){
   const id=a.who;
   const counter=id===0?el("palms")?.querySelector(".steelMeter>span:first-child"):
@@ -4867,7 +4883,7 @@ function scytheFlight(a){
   face.style.top=y+"px";
   face.innerHTML=handHTML(a.fixedFace);
   world.append(face);
-  const duration=Math.max(530,800/cfg.speed);
+  const duration=kaynDraw(a)??Math.max(530,800/cfg.speed);
   const flight=face.animate([
     {transform:"translate("+dx+"px,"+dy+"px) scale(.35)",opacity:0},
     {transform:"translate("+dx+"px,"+dy+"px) scale(1)",opacity:1,offset:.2},
@@ -4875,6 +4891,9 @@ function scytheFlight(a){
     {transform:"translate(0,0) scale(.16)",opacity:1,offset:.93},
     {transform:"scale(.1)",opacity:0}
   ],{duration,easing:"ease-in-out"});
+  if(kaynDraw(a))flight.ready.then(()=>{
+    if(face.isConnected && !paused)sound("draw");
+  },()=>{});
   flight.onfinish=flight.oncancel=()=>face.remove();
 }
 function effect(a) {
@@ -4982,6 +5001,7 @@ function effect(a) {
   else if(a.guardDraw || fx==="draw"&&!a.ordinary&&["巨神之力","护卫"].includes(a.why))ms=Math.round(ms*.82);
   else if(["drop","hit","absorb","ability","draw"].includes(fx)&&!a.transfer&&!a.purchase)ms=Math.round(ms*.955);
   if(a.why==="形态切换" && fx==="draw")ms=Math.max(850,Math.round(1150/cfg.speed));
+  if(kaynDraw(a) && !a.ordinary)ms=kaynDraw(a);
   if(fx==="drop")ms=Math.round(ms*.965);
   if(fx==="block" && a.hand==="闪" && !panel && !a.skillName && a.spellId==null)
     ms-=Math.min(90,Math.round(ms*.06));
@@ -5609,18 +5629,13 @@ function seatClick(j, committed = false) {
       offerDecision("谢幕 · "+input.encore+" 点伤害 → "+avatar(j)+esc(name(g.ps[j])),[["确认目标",()=>seatClick(j,true)]]);
       input.auto=k;
     }
-    else if (input.title.startsWith("死亡莲华") && !committed) {
-      offerDecision("死亡莲华　" + avatar(j), [
-        ["确认", () => seatClick(j, true)],
-        ["放弃", () => next(input.auto)],
-      ]);
-    } else next(k);
+    else next(k);
   }
 }
 function toggle(i) {
   if (picked.includes(i)) picked = picked.filter((x) => x !== i);
   else {
-    if(input.windHurricane && picked.length>=input.max)return notify("已达到目标上限");
+    if((input.windHurricane||input.lotus) && picked.length>=input.max)return notify("已达到目标上限");
     if (picked.length >= input.max) picked.shift();
     picked.push(i);
   }
