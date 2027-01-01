@@ -437,7 +437,7 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 .eco59 #world .selectionHall .seatList>div.pickingNow,.eco59 #world .selectionHall .pickingNow:after,.eco59 #world .load581 .draftRole{animation:none}
 @media(prefers-reduced-motion:reduce){#world .selectionHall .seatList>div.pickingNow,#world .selectionHall .pickingNow:after,#world .load581 .draftRole{animation:none}}
 
-#world.battle .seat>.effectRail,#world.battle .seat>.badges{z-index:40!important}
+#world.battle .seat>.effectRail,#world.battle .seat>.badges{z-index:14!important}
 #world.battle .standFrame>.critical27,#world.battle .seat>.seatTurn{z-index:13!important}
 #world.battle.war #fx::before,#world.battle.war #fx::after,#world.battle.war #fx i{display:none!important}
 #world.battle.war .inkTable:before{animation:none!important;opacity:.42}
@@ -474,3 +474,22 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 #world.battle #report653:has(.tollNotice){top:215px}
 #world.battle #report653 .tollNotice{color:#ffda55;letter-spacing:1px}
 #world.battle #report653:has(.compactToll){font-size:17px;gap:5px;padding-inline:33px;scale:.89;transform-origin:left center}
+
+/* Keep all seat decorations below the active dialog, including transformed seats. */
+#world.battle:is(.judging,:has(.pickStage:not(.peekMode),#prompt .ask,#layer.on)) #seats{isolation:isolate}
+#world.battle #content #prompt:has(.pickStage:not(.peekMode)){z-index:46}
+#world.battle:has(#prompt .pickStage:not(.peekMode))>:not(#content,#top,#layer,#tip,#cursor,#toast,#back,#rights54){opacity:0!important;pointer-events:none!important}
+#world.battle:has(#prompt .pickStage)>#top{z-index:48}
+#world.battle:has(#prompt .pickStage:not(.peekMode)) #content>#noteMenu{visibility:hidden}
+#world.battle>#layer.on{z-index:100!important}
+#world.battle:has(>#layer.on)>#tip{z-index:116}
+#world.battle:has(>#layer.on)>#toast{z-index:117}
+.cannonBreak.shatterShield b{top:-26px}
+.cannonBreak{position:absolute;z-index:18;pointer-events:none;width:0;height:0}
+.cannonBreak em,.cannonBreak i,.cannonBreak b{position:absolute;display:block}
+.cannonBreak em{inset:-54px;background:radial-gradient(white 5%,var(--ink) 57%,transparent 70%);clip-path:polygon(0 40%,35% 36%,22% 4%,47% 28%,68% 0,61% 35%,100% 20%,73% 51%,99% 75%,57% 66%,40% 100%,37% 65%,3% 85%,22% 51%);animation:cannonFlash calc(var(--span)*.54) both}
+.cannonBreak i{width:14px;height:22px;rotate:var(--angle);background:linear-gradient(120deg,#fff 30%,var(--ink) 31% 75%,#221834 76%);clip-path:polygon(10% 0,100% 32%,34% 100%);animation:cannonChip calc(var(--span)*.82) ease-out both}
+.cannonBreak b{white-space:nowrap;color:var(--ink);font:italic 1000 32px/1 var(--serif);paint-order:stroke fill;-webkit-text-stroke:5px #140d22;text-shadow:2px 4px #130c1b;animation:cannonWord var(--span) both}
+@keyframes cannonFlash{0%{scale:.15}35%{scale:1.2}100%{scale:1.45;opacity:0}}
+@keyframes cannonChip{from{transform:translateY(-10px)}to{transform:translateY(calc(-1 * var(--reach))) rotate(140deg);opacity:0}}
+@keyframes cannonWord{0%{transform:translate(-50%,-50%) scale(.4)}20%{transform:translate(-50%,-95%) scale(1.18) rotate(-8deg)}72%{transform:translate(-50%,-120%) rotate(-6deg);opacity:1}100%{transform:translate(-50%,-165%);opacity:0}}

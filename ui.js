@@ -1498,6 +1498,7 @@ function fanSnapshot(type) {
 }
 const cardMotions=new Set(["tollToSeat63","tollToFan63","fromOwner","coinReveal","flyFrom","showRecast","inspectPath","deckDraw","dealPurchase","gift","portraitGift","toLife","plantArc","mintTurn","prizeFlip","giftIn","deliver","guardFlight"]);
 world.addEventListener("animationstart",e=>{
+  if(e.animationName==="cannonFlash" && e.target.parentElement?.classList.contains("shatterShield") && !paused)sample("absorb25");
   if((e.target.classList.contains("pileFlight") && ["deliver","guardFlight"].includes(e.animationName)) ||
      (e.animationName==="springArc" && e.target.classList.contains("springing"))){
     const motion=e.target.getAnimations().find(m=>m.animationName===e.animationName);
@@ -3553,6 +3554,7 @@ function observedToll(a){
   return a.toll63 && a.who!==0 && a.target!==0;
 }
 function summary(a,tableOnly=false) {
+  if(a.armorBreakBy!=null)return avatar(a.armorBreakBy)+" 钢铁弩炮 · 击碎 "+avatar(a.who)+"【"+esc(M[a.cards[0].id].n)+"】";
   if(a.why && a.target!=null && a.why!=="清除火药桶" && (a.hand || a.requested) && ["counter","block","pass"].includes(a.fx))
     return avatar(a.who)+" 响应 "+responseOrigin(a)+(a.fx==="pass"?" 未打出 ":" 打出 ")+(a.as?rich(a.as)+" 作 ":a.virtual?"虚拟 ":"")+rich(a.hand||a.requested);
   if(a.tollFull || a.toll63){
@@ -4273,7 +4275,7 @@ function logRow(a) {
     const targets=e.damagePreview?.map(x=>avatar(x.id)+" 预计 "+x.n+" 点").join("、");
     text=who+" "+sourceCard+rich("杀")+(e.four?" · 第四击":"")+" → "+(targets||to);
   }
-  if(e.shieldBreak)text=summary(e);
+  if(e.shieldBreak || e.armorBreakBy!=null)text=summary(e);
   else if(e.fx==="absorb")text=(who?who+" → ":"")+to+" 护盾抵挡 "+e.num+" 点"+(e.overflow?" · 仍有伤害":"");
   if(e.fx==="roll")text=(e.why?esc(e.why)+" · ":"")+esc(e.text);
   if(e.fx==="contract")text=who+" 悬赏 "+to+" · "+(e.qty??esc(e.text.split(" ").at(-1)))+" 张";
@@ -4428,6 +4430,7 @@ function forgePulse(a){
   animate(slot, [{filter:"brightness(1)"},{filter:"brightness(2.2) drop-shadow(0 0 10px #ffca50)",scale:1.13,offset:.22},{filter:"brightness(1)",scale:1}],{duration:950});
 }
 function playCue(a){
+ if(a.armorBreakBy!=null || a.shieldBreak)return "silent26";
  if(["blast","revive","rescueGold"].includes(a.fx))return "silent26";
  if(a.fx==="equip")return a.acquired?"equip":"silent26";
  if(a.fx==="card"&&!a.barrel&&["武器","防具"].includes(M[a.card?.id]?.type))return "equip";
@@ -4559,6 +4562,17 @@ function abilityPanel(a) {
     "</div></div>"
   );
 }
+function cannonBreak(a){
+  const shield=!!a.shieldBreak, id=shield?a.target:a.who;
+  const seat=el("seats")?.children[id];
+  const anchor=seat?.querySelector(shield?".healthStrip":".eqlist .eq:nth-child(2)");
+  const [x,y]=anchor?.offsetWidth?locationOf(anchor):cardPoint(id,"armor");
+  const shards=Array.from({length:cfg.eco?5:10},(_,i)=>
+    '<i style="--angle:'+(i*137+11)+'deg;--reach:'+(51+i%4*13)+'px"></i>').join("");
+  return '<div class="cannonBreak'+(shield?' shatterShield':'')+'" aria-hidden="true" style="left:'+x+'px;top:'+y+'px;--ink:'+
+    (shield?"#5beeff":"#ffb430")+';--span:'+Math.round(1100/Math.sqrt(cfg.speed))+'ms">'+
+    '<em></em>'+shards+'<b>'+(shield?"破盾 −"+a.num:"破甲")+'</b></div>';
+}
 function recastView(a, ms) {
   const [x, y] = cardPoint(
     a.who,
@@ -4572,10 +4586,8 @@ function recastView(a, ms) {
     "px;--fromY:" +
     (y - 435) +
     'px"><strong>' +
-    avatar(a.who) +
-    (a.fx === "drop" ? " 弃置 " : " 重铸 · ") +
-    a.qty +
-    " 张</strong><div>" +
+    (a.armorBreakBy!=null?summary(a):avatar(a.who)+(a.fx === "drop" ? " 弃置 " : " 重铸 · ")+a.qty+" 张") +
+    "</strong><div>" +
     a.cards
       .map(
         (c) =>
@@ -5140,6 +5152,7 @@ function effect(a) {
     el("seats").children[who].classList.add("answering");
   }
   if (fx === "recast" || fx === "drop") html += recastView(a, ms);
+  if(a.armorBreakBy!=null || a.shieldBreak)html+=cannonBreak(a);
   if (fx === "start")
     html+='<strong class="turnCenter">对局开始 · '+(g.duo?avatar(g.boss)+' 先手':'执政官先手')+'</strong>';
   if(fx==="absorb")html+='<div class="damageNote">'+avatar(target)+(a.shieldBreak?" 破盾 −":" 护盾 −")+a.num+"</div>";
@@ -5228,7 +5241,10 @@ function effect(a) {
     animate(counter, [{filter:"none"},{filter:"brightness(2) drop-shadow(0 0 9px #64eaff)"},{filter:"none"}],
       {delay:Math.max(0,end-155),duration:225});
   }
-  if(fx==="recast")shatter(floating.querySelector('.recastStage > div'),a,ms,cfg.eco,locationOf,cardPoint(who,'secret'),()=>input===a && !paused);
+  if(fx==="recast" || a.armorBreakBy!=null){
+    const origin=cardPoint(who,a.armorBreakBy!=null?"armor":"secret");
+    shatter(floating.querySelector(".recastStage > div"),a,ms,cfg.eco,locationOf,origin,()=>input===a && !paused);
+  }
   else if(a.origins?.some(Boolean)){
     const row=floating.querySelector(".recastStage > div");
     row.style.animation="none";

@@ -568,17 +568,16 @@ function* runMatch(g,projection=null) {
       log("神秘牌耗尽，进入消耗战！");
     }
   }
-  function* revealDrop(p, cards, slot = null) {
+  function* revealDrop(p, cards, slot = null, cannon = null) {
     if (!cards.length) return;
     const list = cards.map((c) => (typeof c === "string" ? c : { ...c }));
     yield event(
       "drop",
-      name(p) +
-        " 弃置 " +
+      (cannon ? name(cannon)+" 使用【钢铁弩炮】摧毁"+name(p)+"的防具 " : name(p)+" 弃置 ") +
         list.map((c) => (typeof c === "string" ? c : M[c.id].n)).join("、"),
       p,
       null,
-      { cards: list, qty: list.length, slot },
+      { cards: list, qty: list.length, slot, ...(cannon?{armorBreakBy:cannon.id}:{}) },
     );
   }
   // Payment removes cards immediately. Present the cause before the last-card bonus.
@@ -699,12 +698,12 @@ function* runMatch(g,projection=null) {
     p.layersShield=Math.max(0,bonusShield(p)-n);
     if(!p.layersShield)delete p.shield;
   }
-  function* strip(p, slot) {
+  function* strip(p, slot, cannon = null) {
     const c = p[slot];
     if (!c) return;
     p[slot] = null;
-    yield* revealDrop(p, [c], slot);
-    if (c.id === 38) yield* heal(p);
+    yield* revealDrop(p, [c], slot, cannon);
+    if (c.id === 38 && !cannon) yield* heal(p);
   }
   function* spend(p, c, action = true) {
     g.stats[p.id].secret++;
@@ -2386,7 +2385,7 @@ function* runMatch(g,projection=null) {
         const broken=shields(q);
         q.loanShield=q.viShield=q.bowShield=q.huntShield=0;
         q.fixedShield=0;
-        yield* strip(q,"armor");
+        yield* strip(q,"armor",p);
         if(bonusShield(q))removeLight(q,bonusShield(q));
         if(broken)yield event("absorb",name(p)+" 使用【钢铁弩炮】摧毁"+name(q)+"的 "+broken+" 点护盾",p,q,{num:broken,shieldBreak:true});
         break;

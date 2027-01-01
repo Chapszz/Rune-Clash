@@ -741,11 +741,9 @@ function cast(s, v, m, q) {
       {
         if (!hostile(q) || !q.armor && !q.shield) return -20;
         if(q.spell===2 && s.spell!==2 && q.shield>=2){q.spell=-1;return 1.6}
-        const heal = q.armor === 38 && q.hp < q.limit && !q.ignited;
-        const val = q.shield * 2 + Number(!!q.armor) * 1.45 - Number(heal) * 2.2;
+        const val = q.shield * 2 + Number(!!q.armor) * 1.45;
         q.armor = 0;
         q.shield = 0;
-        if (heal) q.hp++;
         return val;
       }
     case 53:
