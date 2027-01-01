@@ -2111,6 +2111,21 @@ function refresh(aimOnly = false) {
 
   const oldSteel = fanSnapshot("steel"),
     oldSecret = fanSnapshot("secret");
+  if(input?.who===0 && !input.virtual && !input.windSlash && !input.playSource &&
+     (input.card || input.hand || input.fx==="slash")){
+    const pending=g.localPlay;
+    const secret=!!input.card, old=secret?oldSecret:oldSteel;
+    if(old.length>(secret?me.m:me.hand).length){
+      const key=secret?input.card:pending?.hand||input.hand||"杀";
+      const chosen=pending && (secret?pending.card===key:!pending.card && pending.hand===key) && old[pending.index]?.key===key;
+      const index=chosen?pending.index:old.findIndex(it=>it.key===key);
+      if(index>=0){
+        input.playSource=chosen?pending:playedFace(old[index].node);
+        old.splice(index,1);
+        delete g.localPlay;
+      }
+    }
+  }
   if(input?.who===0&&["drop","recast"].includes(input.fx)&&!input.slot){
     input.origins??=input.cards.map(c=>{
       const old=oldSecret.find(o=>!o.marked&&typeof c!=="string"&&o.key?.id===c.id&&o.key?.color===c.color&&o.key?.uid===c.uid);
@@ -2985,6 +3000,29 @@ function rememberXin53(c){
   const face=node.querySelector(".held")||node;
   resolveOrigins53.set(c,[...locationOf(face),parseFloat(node.style.getPropertyValue("--tilt"))||0]);
 }
+// Record the visible face before target selection or the hand fan changes.
+function playedFace(leaf){
+  const face=leaf.querySelector(".held")||leaf;
+  const [x,y]=locationOf(face);
+  let angle=0,scale=1;
+  for(const n of [leaf,face]){
+    const style=getComputedStyle(n),m=new DOMMatrixReadOnly(style.transform==="none"?"":style.transform);
+    angle+=Math.atan2(m.b,m.a)*180/Math.PI+(parseFloat(style.rotate)||0);
+    scale*=Math.hypot(m.a,m.b)*(parseFloat(style.scale)||1);
+  }
+  return {x,y,angle,width:face.offsetWidth*scale};
+}
+function rememberPlaySource(d){
+  const op=input.opts?.[d];
+  if(!op)return;
+  const card=op.c||op.card, hand=op.hand;
+  if(!card&&!hand)return;
+  const leaves=[...el("palms").querySelectorAll(card?".secret .leaf":".steel .leaf")];
+  const match=n=>n?.cardKey===(card||hand);
+  const chosen=leaves[armed?.pos];
+  const node=match(chosen)?chosen:leaves.find(n=>match(n)&&n.classList.contains("chosenLeaf"))||leaves.find(match);
+  if(node)g.localPlay={card,hand,index:leaves.indexOf(node),...playedFace(node)};
+}
 function next(d) {
   if (paused || !input) return;
   stopTicks();
@@ -3003,6 +3041,8 @@ function next(d) {
     return;
   }
   if(page==="match" && input.kind!=="fx" && input.who===0){
+    if(input.kind==="action"||input.kind==="respond"||input.ward)delete g.localPlay;
+    rememberPlaySource(d);
     if(me.hero===95 && armed?.op?.action==="asKill")rememberXin53(armed.op.c);
     waiting=false;
     el("notice")?.replaceChildren();
@@ -3176,6 +3216,12 @@ function dispatch(n) {
       return;
     }
     const localPick = input.who===0 && (input.kind!=="fx" || isCardPick(input) || (input.fx==="draw" && (input.purchase || input.chosen)));
+    const lastPlay=el("ground")?.last;
+    if(busyVisual && localPick && isCardPick(input) && lastPlay?.playSource && landing644(lastPlay)?.playState==="running"){
+      input.awaitPresentation=true;
+      resumeTask();
+      return;
+    }
     if(busyVisual && !localPick && (input.ward || ["draw","secrets","secretsMulti"].includes(input.kind) ||
        ["draw","refill","deal","trap"].includes(input.fx))){
       input.awaitPresentation=true;
@@ -3802,8 +3848,9 @@ function updateGround() {
     ],
     { duration: 920 },
   );
-  b.style.setProperty("--gx", x - 800 + "px");
-  b.style.setProperty("--gy", y - 450 + "px");
+  const start=(owner===0||a.fromRanduin)&&!returning&&!a.xinStart?a.playSource:null;
+  b.style.setProperty("--gx",(start?.x??x)-800+"px");
+  b.style.setProperty("--gy",(start?.y??y)-450+"px");
   b.innerHTML =
     recent
       .map(
@@ -3822,6 +3869,13 @@ function updateGround() {
       )
       .join("") +
     "";
+  if(start){
+    const played=b.querySelector(".ago0");
+    played.style.setProperty("--launchScale",start.width/played.offsetWidth);
+    played.style.setProperty("--launchAngle",start.angle+"deg");
+    played.style.setProperty("--liftScale",Math.max(.82,start.width/played.offsetWidth));
+    played.style.setProperty("--launchLight",1);
+  }
   if(a.xinStart&&!returning)flyXin53(b.querySelector(".ago0"),a,"none",cfg.speed===1?780:560);
   if(returning){
     [...b.querySelectorAll(".played")].forEach((node,i)=>{
@@ -3873,6 +3927,7 @@ function renderReplies(b) {
         [
           {
             transform:
+              c.playSource ? "translate("+(c.playSource.x-800)+"px,"+(c.playSource.y-450)+"px) rotate("+c.playSource.angle+"deg) scale("+c.playSource.width/node.offsetWidth+")" :
               "translate(" + (x - 800) + "px," + (y - 450) + "px) scale(.32)",
             filter: "brightness(1.7)",
           },
@@ -4346,6 +4401,13 @@ function tableReport653(a){
   if(text && text!==bar.innerHTML)bar.innerHTML=text;
 }
 function rememberPlay(a) {
+  if(a?.fromRanduin){
+    const slot=el("seats")?.children[a.who]?.querySelector(".eqlist .eq.filled:nth-child(2)");
+    if(slot){
+      const [x,y,width]=locationOf(slot);
+      if(width>0)a.playSource={x,y,width,angle:0};
+    }
+  }
   if(a?.fx==="judgeWin"||a?.fx==="wardWait"||a?.fx==="nextTarget") return;
   if (!a || a === lastLogged63) return;
   tableReport653(a);
@@ -4490,7 +4552,7 @@ function playVisual() {
   visualClock=setTimeout(finish,wait);
   const flight=landing644(a);
   if(flight)flight.finished.then(()=>{
-    if(!paused && !visuals.length && deferredInput===input && awaitingResponse644(input))finish(true);
+    if(!paused && !visuals.length && deferredInput===input && (awaitingResponse644(input) || (a.playSource && isCardPick(input))))finish(true);
   },()=>{});
 
 }

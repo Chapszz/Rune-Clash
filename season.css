@@ -1022,12 +1022,12 @@ body:before {
 }
 @keyframes fromOwner {
   0% {
-    transform: translate(var(--gx), var(--gy)) scale(0.28);
-    filter: brightness(1.9) drop-shadow(0 0 26px #fff0b0);
+    transform: translate(var(--gx), var(--gy)) rotate(var(--launchAngle,0deg)) scale(var(--launchScale,.28));
+    filter: brightness(var(--launchLight,1.9)) drop-shadow(0 0 26px #fff0b0);
   }
   22% {
     transform: translate(calc(var(--gx) * 0.91), calc(var(--gy) * 0.89))
-      scale(0.62);
+      rotate(0deg) scale(var(--liftScale,.62));
     filter: brightness(1.35) drop-shadow(0 0 19px #ffcf58);
   }
   77% {

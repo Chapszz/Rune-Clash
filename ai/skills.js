@@ -5,6 +5,18 @@ import { skillIntent } from './heroes.js';
 
 // Hero-specific transitions on the private search branch only.
 
+// Evaluate the branch after prior hits and shield removal, not the initial seat.
+function lethal(s,q,damage,separate=false){
+  if(!hostile(q)||q.untargetable||q.fury||q.h.once&&q.wounded)return false;
+  if(q.spell===2 && s.spell!==2){
+    if(!separate)return false;
+    damage--;
+  }
+  if(separate?q.h.once:q.armor===38)damage=Math.min(1,damage);
+  const need=q.hp+q.shield;
+  if(damage<need)return false;
+  return !(damage===need && q.spell===1 && !q.ignited && q.hp<q.limit);
+}
 export function skill(s, v, m, q) {
   const p = v.self;
   switch (skillIntent(p, m.skill)) {
@@ -134,31 +146,39 @@ export function skill(s, v, m, q) {
       let total=-4.3;
       for(const id of m.targets){
         const x=s.seats[id],before=x.hp;
-        total+=harm(s,v,x,1,1,'skill');
+        const finish=lethal(s,x,1);
+        total+=harm(s,v,x,1,1,'skill')+(finish?4:0);
         if(x.hp>0 && x.hp<before && !x.stunned){
           total+=Math.min(7,2+x.cards*.62+x.secret*.78+x.attack*.6);
           x.stunned=true;
         }
       }
       return total;
-    case 'wall':
-      s.range = 0;
-      s.stop = true;
-      return harm(s, v, q, 1, 1, 'skill') - 1.2;
+    case 'wall': {
+      const finish=lethal(s,q,1);
+      if(!finish && s.hp+s.shield>1 && !p.loan)return -40;
+      s.range=0;s.stop=true;
+      return harm(s,v,q,1,1,'skill')+(finish?4:-2);
+    }
     case 'blade':
-      return harm(s, v, q, 1, 1, 'skill') - 1.1;
-    case 'light':
+      // Re-evaluate after each actual hit, so a dodged slash never wastes the ultimate.
+      if(!lethal(s,q,1))return -40;
+      return harm(s,v,q,1,1,'skill')+4;
+    case 'light': {
       if(q.light)q.shield=Math.max(0,q.shield-Math.min(2,q.light));
+      const finish=lethal(s,q,2);
+      if(!finish && s.hp+s.shield>1 && !p.loan && !v.attr)return -40;
       s.stop=true;
-      return harm(s,v,q,2,1,'skill') - (p.shieldCount===2 && p.lit && s.ammo && s.left ? 3.4:1.5);
+      return harm(s,v,q,2,1,'skill')+(finish?4:-3);
+    }
     case 'stasis':
       return q.attitude < 0 && !q.stasisPending && (q.ignited || q.delay || q.hp <= 2) ? 3 + q.delay * 2 : -9;
     case 'requiem':
       {
         const charges=s.contracts??p.stack;
-        const priority=x=>songRank(v,s.seats,x,charges,s.spell===2);
+        const priority=x=>songRank(v,s.seats,x,charges,s.spell===2)+(lethal(s,x,charges,true)?8:0);
         const best=s.seats.filter(x=>hostile(x)&&x.legal&&!x.fury&&!(x.h.once&&x.wounded)).sort((a,b)=>priority(b)-priority(a))[0];
-        if (!best) return -10;
+        if (!best || !lethal(s,best,charges,true) && s.hp+s.shield>1 && !p.loan && !v.attr)return -40;
         s.stop = true;
         // Requiem spends one charge at a time. Flash stops a single charge.
         const n=charges-Number(best.spell===2 && s.spell!==2);

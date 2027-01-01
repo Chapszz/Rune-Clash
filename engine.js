@@ -1166,7 +1166,9 @@ function* runMatch(g,projection=null) {
         }
         if(!fatal && !frame.viSpent?.has(from.id) && !p.dead && !p.returning && !from.dead && from.spent<useLimit(from) &&
           (yield* yes(from,"透体之劲 · 消耗 1 次神秘牌额度，对"+name(p)+"追加 1 点伤害？",
-             !p.fury && !(p.hero===87&&p.wounded) && score(from,p)>0?9:-10))){
+             !p.fury && !(p.hero===87&&p.wounded) && score(from,p)>0 && (p.hp+shields(p)===1 ||
+               from.spent+1<useLimit(from) || !from.m.some(c=>c.id===36) ||
+               !targets(from).some(t=>t!==p && score(from,t)>0 && t.hp+shields(t)===1 && !t.fury && !ready(t,2)))?9:-10))){
           (frame.viSpent??=new Set()).add(from.id);
           from.spent++;
           yield event("ability","透体之劲",from,p,{skillName:"透体之劲"});
@@ -1242,7 +1244,7 @@ function* runMatch(g,projection=null) {
 
     }
     if(!fatal && windHit && !from?.boundEnd && from?.hero===120 && !from.ult && !from.dead && visible(from,p) && !p.dead &&
-      (yield* yes(from,"狂风绝息斩 · 对"+name(p)+"追加 1 点伤害并回复护盾？",score(from,p)+2))){
+      (yield* yes(from,"狂风绝息斩 · 对"+name(p)+"追加 1 点伤害并回复护盾？",followTarget(from,p,1,"skill")+Number(!from.fixedShield)*3))){
       from.ult=true;
       const gain=!from.fixedShield;
       from.fixedShield=1;
@@ -1491,11 +1493,12 @@ function* runMatch(g,projection=null) {
     if(x.fury || kind!=="life" && x.hero===87 && x.wounded)return -20;
     const amount=kind==="life"?n:Math.max(0,(kind==="song" ? (x.hero===87?1:n):x.armor?.id===38?1:n)-shields(x));
     const prob=team(p)[x.id], evade=ready(x,2), saved=wid(x)===25 && !x.weapon.faded;
-    const dies=amount>=x.hp && !evade && !saved && x.hand.length<rescueCost(x) &&
+    const lethal=amount>=x.hp && (!evade||ready(p,2)) &&
       !(kind!=="life" && amount===x.hp && ready(x,1) && x.burn==null && x.hp<healLimit(x));
+    const dies=lethal && !saved && x.hand.length<rescueCost(x);
     const witness=!g.attr&&living().find(t=>t.hero===111 && t!==p && t!==x && t.hand.length<6);
     const feed=witness&&amount>0?(ally(p,witness)?1:-2.5):0;
-    return attitude+feed+Math.min(x.hp,amount)*2+(dies?15+50*prob.win-100*prob.loss:0)-(evade?4:0);
+    return attitude+feed+(lethal&&!saved?5:0)+Math.min(x.hp,amount)*2+(dies?15+50*prob.win-100*prob.loss:0)-(evade?4:0);
   }
   function* fourth(p) {
     p.encore++;
@@ -1551,7 +1554,7 @@ function* runMatch(g,projection=null) {
           "死亡莲华 · 选择另一名英雄，双方各受 1 点伤害",
           list,
           (x) => expert(p) ? (p.hp+shields(p)>1 && score(p,x)>0 && !ready(x,2)
-            ? followTarget(p,x,1,"skill")-(p.hp<=2 && !shields(p)?12:4) : -20)
+            ? followTarget(p,x,1,"skill")-(p.hp<=2 && !shields(p)?12:4)-(x.hp+shields(x)>1?12:0) : -20)
             : g.ranked ? (p.hp+shields(p)>1&&score(p,x)>0 ? score(p,x)+(x.hp+shields(x)===1&&!ready(x,2)?12:0)-(p.hp===2?5:0):-20) : (p.hp > 1 ? score(p, x) : -20),
           true,
         );
@@ -1599,10 +1602,10 @@ function* runMatch(g,projection=null) {
       p.armor?.id === 8 &&
       q !== p &&
       !q.dead &&
-      (yield* yes(p, "兰顿之兆 · 与" + name(q) + "判定？",1,10,"发动",{source:q.id,why}))
+      (yield* yes(p, "兰顿之兆 · 与" + name(q) + "判定？",1,10,"发动",{source:q.id,why,auto:expert(p)?0:1}))
     ) {
       if ((yield* judge(p, q, "兰顿之兆")) === 1) {
-        yield event("block",name(p)+" 兰顿之兆 · 打出闪",p,q,{hand:D,why,replyCard,virtual:true});
+        yield event("block",name(p)+" 兰顿之兆 · 打出闪",p,q,{hand:D,why,replyCard,virtual:true,fromRanduin:true});
         yield* respondBonus(p,D,true);
         return true;
       }
