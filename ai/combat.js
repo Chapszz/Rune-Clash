@@ -237,7 +237,7 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
       const x = s.seats[id] = {
         ...s.seats[id]
       };
-      value += (hostile(x) ? x.hp + x.shield === 1 ? 10 : 3 : -9) * hit;
+      if(x.hp>0 && !(id===q.id && actual>=beforeHP&&!lethal))value += (hostile(x) ? x.hp + x.shield === 1 ? 10 : 3 : -9) * hit;
       x.marked = null;
     }
     s.stop = true;

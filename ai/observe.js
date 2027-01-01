@@ -36,6 +36,7 @@ export function observe(g, p, options, r) {
       spell: q.spell ? -1 : q.s,
       ult: q.ult,
       marked: q.marks,
+      pendingHits: [...p.delays,...p.repeat].filter(id=>id===q.id).length,
       ignited: q.burn != null,
       wounded: q.wounded,
       untargetable: q.stasis || q.untouch || q.inside!=null,

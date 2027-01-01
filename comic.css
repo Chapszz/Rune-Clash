@@ -436,3 +436,28 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 @keyframes roleStamp103{from{transform:skewX(-6deg) scale(1.13) rotate(-3deg)}}
 .eco59 #world .selectionHall .seatList>div.pickingNow,.eco59 #world .selectionHall .pickingNow:after,.eco59 #world .load581 .draftRole{animation:none}
 @media(prefers-reduced-motion:reduce){#world .selectionHall .seatList>div.pickingNow,#world .selectionHall .pickingNow:after,#world .load581 .draftRole{animation:none}}
+
+#world.battle .seat>.effectRail,#world.battle .seat>.badges{z-index:40!important}
+#world.battle .seat>.critical27,#world.battle .seat>.seatTurn{z-index:13!important}
+#world.battle.war #fx::before,#world.battle.war #fx::after,#world.battle.war #fx i{display:none!important}
+#world.battle.war .inkTable:before{animation:none!important;opacity:.42}
+#world.battle.war .warEdges664{animation:edgeBreath 4.8s ease-in-out infinite alternate!important;opacity:.41;transform:none!important;filter:none!important}
+@keyframes edgeBreath{from{opacity:.31}to{opacity:.53}}
+#world.battle.war[data-edge="1"] .warEdges664,.eco59 #world.battle.war .warEdges664{animation:none!important;opacity:.32}
+#world.battle.war[data-edge="0"] .warEdges664{display:none!important}
+#world.battle.war[data-edge="0"] .inkTable:before{display:none}
+#world.battle.war[data-edge] #hud .deckTop.low{animation:none!important}
+@media(prefers-reduced-motion:reduce){#world.battle.war .warEdges664{animation:none!important}}
+#world .slashCut23 i:only-child{background:linear-gradient(#a40005,#ff1610 25%,#fff4ce 50%,#ff1510 68%,#a80300);filter:drop-shadow(0 0 5px red);animation:oneCut .64s both;transform-origin:right center}
+@keyframes oneCut{0%{transform:scaleX(.01)}22%,54%{transform:scaleX(1)}100%{transform:scaleY(.15);opacity:0}}
+#world .estimatedHit{position:absolute;pointer-events:none;z-index:22;top:30%;left:50%;padding:10px 23px;color:#ffe852;font:italic 1000 46px/1 Arial;paint-order:stroke fill;-webkit-text-stroke:6px #180e24;text-shadow:3px 5px #e42615;animation:aimPop .28s both,aimBeat 1.3s .28s infinite alternate}
+.estimatedHit:before,.drawPop:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#80122a 1px,transparent 1.6px) 0 0/5px 5px,#fc4016;clip-path:polygon(0 25%,30% 32%,19% 4%,43% 23%,65% 0,61% 26%,100% 8%,80% 44%,99% 68%,74% 68%,77% 99%,52% 79%,23% 99%,29% 74%,0 80%,17% 51%)}
+@keyframes aimPop{0%{transform:translateX(-50%) scale(.2) rotate(18deg)}65%{transform:translateX(-50%) scale(1.25) rotate(-14deg)}100%{transform:translateX(-50%) rotate(-8deg)}}
+@keyframes aimBeat{from{transform:translateX(-50%) rotate(-8deg)}to{transform:translateX(-50%) rotate(-5deg) scale(1.09)}}
+.drawPop{position:absolute;width:168px;height:112px;margin:-56px -84px;pointer-events:none;z-index:70;animation:deckBang .55s both}
+.drawPop:before{background:#ffcc27}
+.drawPop i{position:absolute;left:68px;top:32px;width:32px;height:46px;border:3px solid #fff5a5;box-shadow:0 0 0 4px #140b20,4px 6px #ff3512;background:repeating-linear-gradient(45deg,#461064 0 4px,#8429a6 4px 7px);animation:deckLift .48s both}
+.drawPop i:nth-child(2){left:45px;rotate:-22deg}
+.drawPop i:nth-child(3){left:91px;rotate:21deg}
+@keyframes deckBang{0%{transform:scale(.15)}26%{transform:scale(1.13)}65%{opacity:1}100%{opacity:0;transform:scale(.92)}}
+@keyframes deckLift{to{transform:translate(9px,-48px) rotate(16deg)}}

@@ -1669,6 +1669,58 @@ function syncInventory63(p){
   rise(m-old.m,true);
   rise(h-old.h,false);
 }
+function previewTargets(op,ids){
+  for(const seat of el("seats").querySelectorAll(".seat")){
+    const id=+seat.dataset.seat;
+    seat.querySelector(".estimatedHit")?.remove();
+    if(!ids.includes(id)||!["slash","virtual","asKill"].includes(op.action))continue;
+    const tag=document.createElement("b");
+    tag.className="estimatedHit";
+    tag.textContent="−"+g.forecastSlash(g.ps[id]);
+    tag.title="预计命中伤害（含护盾抵挡）";
+    seat.querySelector(".standFrame")?.append(tag);
+  }
+}
+let pileFrame=0,pileCount=0;
+function pileImpact(){
+  pileCount++;
+  if(pileFrame)return;
+  pileFrame=requestAnimationFrame(()=>{
+    const deck=el("hud")?.querySelector(".deckTop");
+    const count=pileCount;
+    pileFrame=pileCount=0;
+    if(!deck||page!=="match")return;
+    const [x,y]=locationOf(deck);
+    const pop=document.createElement("div");
+    pop.className="drawPop";
+    pop.style.cssText="left:"+x+"px;top:"+y+"px";
+    pop.innerHTML="<i></i>".repeat(Math.min(3,count));
+    world.append(pop);
+    setTimeout(()=>pop.remove(),780);
+  });
+}
+let sampling=false;
+function monitorWar(){
+  if(sampling)return;
+  sampling=true;
+  let since=0,n=0,quality=2,good=0;
+  function sample(now){
+    if(!world.classList.contains("war")||page!=="match"){
+      sampling=false;delete world.dataset.edge;return;
+    }
+    if(document.hidden||!since||now-since>1800){since=now;n=0}
+    else if(++n && now-since>=1000){
+      const fps=n*1000/(now-since);
+      if(fps<44){quality=fps<30?0:Math.min(quality,1);good=0}
+      else if(fps>54&&++good>=4){quality=Math.min(2,quality+1);good=0}
+      else if(fps<=54)good=0;
+      world.dataset.edge=quality;
+      since=now;n=0;
+    }
+    requestAnimationFrame(sample);
+  }
+  requestAnimationFrame(sample);
+}
 function refresh(aimOnly = false) {
   replyDrag = null;
   if(tip.querySelector(".intel62")){tip.replaceChildren();prevTip=null}
@@ -1679,6 +1731,7 @@ function refresh(aimOnly = false) {
     spots[p.id]=layout[p.vesselSeat];spots[p.vesselSeat]=layout[p.id];
   }
   world.classList.toggle("war", g.attr);
+  if(g.attr) monitorWar();
   battleMusic(g.attr);
   if (g.attr && !g.warAnnounced) {
     g.warAnnounced = true;
@@ -1734,13 +1787,13 @@ function refresh(aimOnly = false) {
           : "") +
         (respondingSeat(input) === j ? "respondSeat " : "") +
         (valid ? "valid " : "") +
-        (p.dead ? "grave " : p.hp<=0?"dying27 ":"") +
+        (p.dead ? "grave " : p.hp<=0&&!p.pendingSave?"dying27 ":"") +
         (spots[j]===originalSpots[0] ? "mine" : "") +
         '" data-seat="' +
         j +
         '"><div class="ring"></div>' +
         stand(p) +
-        (!p.dead&&p.hp<=0?'<span class="critical27" data-hint="临死状态 · 等待救援，未获救则阵亡">临死状态</span>':"") +
+        (!p.dead&&p.hp<=0&&!p.pendingSave?'<span class="critical27" data-hint="临死状态 · 等待救援，未获救则阵亡">临死状态</span>':"") +
         (p.dead || g.duo ? "" : j && j !== g.boss
           ? noteButton(j)
           : '<span class="myIdentity ' +
@@ -2899,6 +2952,7 @@ function loadGame(saved, remaining = null, ranked = !!saved?.ranked) {
     n = it.next(d);
   }
   // Set after replay so past draws don't animate on resume.
+  g.onPileDraw=pileImpact;
   g.onArrival=(id,card)=>{if(id===0)pendingRush.add(card)};
   if (!saved) {
     input = n.value;
@@ -2962,6 +3016,7 @@ function next(d) {
     else if (pts.length) g.secretGift = pts[0];
   }
   floating.innerHTML = "";
+  world.querySelectorAll(".estimatedHit").forEach(n=>n.remove());
   armed = null;
   drag = null;
   picked = [];
@@ -3921,6 +3976,7 @@ function showPayment() {
   armed =
     attack >= 0 ? { op: input.opts[attack], i: attack, pos: indices[0] } : null;
   document.querySelectorAll(".seat").forEach((node) => {
+    node.querySelector(".estimatedHit")?.remove();
     node.classList.remove("pickedTarget");
     node.classList.toggle(
       "valid",
@@ -4409,7 +4465,7 @@ function playVisual() {
 function damageText(a) {
   const source =
     a.who != null && a.who !== a.target ? avatar(a.who) + " → " : "";
-  return source + avatar(a.target) + " " + brief(a.cause) + " −" + a.num;
+  return source + avatar(a.target) + " " + brief(a.cause) + " −" + a.num + (a.absorbed?"（盾 −"+a.absorbed+"，血 −"+a.dealt+"）":"");
 }
 let dockTimer;
 function dockSkill(html){
@@ -4842,7 +4898,10 @@ function effect(a) {
         const cut=document.createElement("div");
         cut.className="slashCut23";
         cut.style.cssText="left:"+cx+"px;top:"+cy+"px";
-        cut.innerHTML="<i></i><i></i><i></i>";
+        const power=Math.min(7,a.num??1);
+        cut.style.width=(112+power*32)+"px";
+        cut.style.marginLeft=-(56+power*16)+"px";
+        cut.innerHTML='<i style="height:'+(5+power*2)+'px"></i>';
         world.append(cut);
         setTimeout(()=>cut.remove(),800);
       }
@@ -4971,7 +5030,7 @@ function effect(a) {
         'ms">' +
         (a.num
           ? (fx === "hit" ? "−" : "+") + a.num
-          : fx==="heal"?"+0":fx === "block"
+          : a.wasted?"0":fx==="heal"?"+0":fx === "block"
             ? "抵消"
             : fx === "revive"
               ? "买活"
@@ -5195,6 +5254,7 @@ function rewind(timeout = false) {
 }
 function unarm(redraw = true) {
   clearDecision();
+  world.querySelectorAll(".estimatedHit").forEach(n=>n.remove());
   armed = null;
   drag = null;
   tip.innerHTML = "";
@@ -5285,7 +5345,7 @@ function seatClick(j, committed = false) {
       else if (indices.length < (o.limit || o.targets.length))
         indices.push(idx);
       else return notify("已达到目标上限");
-      if (!indices.length && armed.resetOptions) return armed.resetOptions();
+      if (!indices.length && armed.resetOptions){previewTargets(o,[]);return armed.resetOptions()}
       const ids = indices.map((i) => o.targets[i].target);
 
       document
@@ -5293,6 +5353,7 @@ function seatClick(j, committed = false) {
         .forEach((s) =>
           s.classList.toggle("pickedTarget", ids.includes(+s.dataset.seat)),
         );
+      previewTargets(o,ids);
       offerDecision((o.hurricane?"飓风　"+ids.length+"/"+Math.min(o.limit,o.targets.length)+"　":o.c?"":brief(o.label)+"　")+ids.map(id=>avatar(id)).join(""), [
         [
           "确认",
@@ -5310,6 +5371,7 @@ function seatClick(j, committed = false) {
     if (!committed && !o.multi) {
       if(armed.selected===j && armed.resetOptions)return armed.resetOptions();
       armed.selected=j;
+      previewTargets(o,[j]);
       document
         .querySelectorAll(".seat")
         .forEach((node) =>

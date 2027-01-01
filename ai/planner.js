@@ -731,6 +731,8 @@ function cast(s, v, m, q) {
         return gain+(stats.song?5:0)-(freeCost?0:s.hp<=1?5:3.1);
       }
     case 34:
+      if(q.attitude>0 && q.pendingHits>=q.hp+q.shield)return -30;
+      q.pendingHits++;
       if (q.attitude < 0) return q.hp < q.limit && !q.ignited && q.hp <= 2 ? 2.7 : -18;
       return q.ignited || q.hp >= q.limit ? 2.5 : -6;
     case 36:

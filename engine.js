@@ -311,7 +311,7 @@ function* runMatch(g,projection=null) {
     }
     if(fx==="ability" && (s.includes("附身") || s.includes("回归本体") || s.includes("故技重施")))spentKnown(p,null,6);
     // Compelled attacks are not evidence against the wielder or duelists.
-    const signal = frame.coerced && (fx==="slash" || fx==="hit" || other.card?.virtual)
+    const signal = other.wasted ? 0 : frame.coerced && (fx==="slash" || fx==="hit" || other.card?.virtual)
       ? 0 : (fx === "hit") && !other.loss && !other.endDuel ? 0.65 : publicIntent(fx,other);
     if(signal && p){
       const recipients=other.recipients?.length?other.recipients:[q?.id];
@@ -615,7 +615,11 @@ function* runMatch(g,projection=null) {
     }
 
   }
-  const takeMystery = origin => (origin==="阶段神秘牌") ? g.pile.pop() : g.pile.shift();
+  function takeMystery(origin){
+    const c=origin==="阶段神秘牌"?g.pile.pop():g.pile.shift();
+    if(c)g.onPileDraw?.();
+    return c;
+  }
   function* receive(p, c, rec = false, origin = "从牌堆") {
     let replaced = false;
     while (c && !p.dead && !p.returning && c.id === 97 && p.hero !== 98) {
@@ -678,7 +682,7 @@ function* runMatch(g,projection=null) {
     return lastCard;
   }
   function* heal(p, n = 1, healer = p, skillName = "",showFull=false) {
-    if (p.dead || p.burn !== null || (!showFull && p.hp >= healLimit(p))) return;
+    if (p.dead || p.pendingSave || p.burn !== null || (!showFull && p.hp >= healLimit(p))) return;
     n = Math.min(n, healLimit(p) - p.hp);
     p.hp += n;
     g.stats[healer.id].healing += n;
@@ -958,10 +962,21 @@ function* runMatch(g,projection=null) {
     }else yield* cast(p,answer,[q]);
   }
   const exploding=new Set();
+  let batch=null;
+  function* bundle(sequence){
+    if(batch)return yield* sequence;
+    const pending=batch=new Map();
+    try {yield* sequence} finally {batch=null}
+    for(const [target,[actor,bonus]] of pending){
+      delete target.pendingSave;
+      if(!target.hp&&!target.dead&&!target.returning)yield* save(target,actor,false,bonus);
+    }
+  }
   let barrelCount=0;
   function* hurt(from,p,n,type="",ignoreArmor=false,source="",echo=false,windHit=false,onImpact=null){
     if(!from || !p || p.marks!==from.id || type==="失去" || exploding.has(p))
       return yield* applyDamage(...arguments);
+    if(!batch)return yield* bundle(hurt(...arguments));
     // Freeze the connected barrels before casualties change distances.
     const order=clockwise(p,living().filter(t=>t.marks===from.id&&!exploding.has(t)));
     const chain=new Set([p]);
@@ -996,9 +1011,27 @@ function* runMatch(g,projection=null) {
     source = "",
     echo = false, windHit=false, onImpact=null, barrelNo=0,
   ) {
-    if (!p || p.dead || p.returning || p.hp <= 0 || !n) return;
+    if (!p || p.dead || p.returning || !n) return;
+    if(p.hp<=0){
+      if(batch?.has(p)){
+        onImpact?.();
+        const cause=source||({秘:"神秘牌",技:"英雄技能",杀秘:"杀＋神秘牌"}[type]||type);
+        yield event("hit",cause+" 对"+name(p)+" 造成 0 点伤害",from,p,
+          {num:0,cause,impactId:++impactSerial,barrelNo,originSkill:source,wasted:true});
+      }
+      return;
+    }
     const impactId=++impactSerial;
-    let slashExtra=0;
+    let slashExtra=0,absorbed=0;
+    function consumeShield(){
+        const loan=Math.min(absorbed,p.loanShield||0), vi=Math.min(absorbed-loan,p.viShield||0);
+        p.loanShield=(p.loanShield||0)-loan;p.viShield=(p.viShield||0)-vi; const bow=Math.min(absorbed-loan-vi,p.bowShield||0);p.bowShield=(p.bowShield||0)-bow;
+        const hunt=Math.min(absorbed-loan-vi-bow,p.huntShield||0);
+        p.huntShield=(p.huntShield||0)-hunt;
+        const extra=Math.min(absorbed-loan-vi-bow-hunt,bonusShield(p));
+        p.fixedShield=Math.max(0,(p.fixedShield||0)-(absorbed-loan-vi-bow-hunt-extra));
+        if(extra)removeLight(p,extra);
+    }
     const attack = type.includes(A),
       spell = type.includes("秘"),
       loss = type === "失去",
@@ -1039,18 +1072,14 @@ function* runMatch(g,projection=null) {
       if(attack)slashExtra=Math.max(0,n-1);
       if(shields(p)){
         if(p.hero===104)p.harmed=true;
-        let absorbed=Math.min(n,shields(p));
+        absorbed=Math.min(n,shields(p));
         n-=absorbed;
-        const loan=Math.min(absorbed,p.loanShield||0), vi=Math.min(absorbed-loan,p.viShield||0);
-        p.loanShield=(p.loanShield||0)-loan;p.viShield=(p.viShield||0)-vi; const bow=Math.min(absorbed-loan-vi,p.bowShield||0);p.bowShield=(p.bowShield||0)-bow;
-        const hunt=Math.min(absorbed-loan-vi-bow,p.huntShield||0);
-        p.huntShield=(p.huntShield||0)-hunt;
-        const extra=Math.min(absorbed-loan-vi-bow-hunt,bonusShield(p));
-        p.fixedShield=Math.max(0,(p.fixedShield||0)-(absorbed-loan-vi-bow-hunt-extra));
-        if(extra)removeLight(p,extra);
+        if(!n || p.vessel){
+        consumeShield();
         onImpact?.();
         yield event("absorb",name(p)+(barrelNo?" 火药桶 · 护盾抵挡 ":" 护盾抵挡 ")+absorbed+" 点伤害",from,p,{slashTotal:slashExtra+1,slashExtra:n?0:slashExtra,num:absorbed,overflow:n>0,barrelNo,impactId,originSkill:source});
         if(!n)return;
+        }
       }
     }
     if (p.vessel) {
@@ -1077,6 +1106,7 @@ function* runMatch(g,projection=null) {
       yield* heal(p);
       yield* draw(p,1,"治疗",false,D);
     }
+    if(absorbed)consumeShield();
     if (type === "菇") p.mushroomTurn = g.turn;
     if (from && from !== p) g.stats[from.id].damage += Math.min(n, p.hp);
     const fracture=attack && from && wid(from)===122 && n<p.hp ? n : 0;
@@ -1085,6 +1115,7 @@ function* runMatch(g,projection=null) {
     onImpact?.();
     if(dealt && from?.hero===104 && source==="势不可挡" && !barrelNo)p.skipActionBy=from.id;
     p.hp = Math.max(0, p.hp - n);
+    if(!p.hp&&batch)p.pendingSave=true;
     p.wounded = true;
     p.harmed = true;
     if (from && !p.hitBy.includes(from.id)) p.hitBy.push(from.id);
@@ -1110,19 +1141,20 @@ function* runMatch(g,projection=null) {
         name(p) +
         (loss ? "失去" : "造成") +
         " " +
-        n +
+        (n+absorbed) +
         " 点" +
-        (loss ? "生命" : "伤害") + (fracture ? " · 破碎血槽 ×"+fracture : ""),
+        (loss ? "生命" : "伤害") + (absorbed?"（抵挡 "+absorbed+" 盾，扣 "+dealt+" 血）":"") + (fracture ? " · 破碎血槽 ×"+fracture : ""),
       from,
       p,
-      { slashTotal:slashExtra+1,slashExtra,barrelNo,impactId,originSkill:source,num: n, cause, loss,blind, requiem:source==="安魂曲", fracture, endDuel: type === "秘武" },
+      { slashTotal:slashExtra+1,slashExtra,barrelNo,impactId,originSkill:source,num:n+absorbed,absorbed,dealt,cause, loss,blind, requiem:source==="安魂曲", fracture, endDuel: type === "秘武" },
     );
     const fatal = !p.hp;
     // Only count follow-ups already guaranteed by this damage, before any optional action.
     const followDraw=from && !loss && !g.attr &&
       ((from.hero===133 && dealt>0 && !frame.viBonus?.has(from.id)) ||
        (from.hero===88 && (attack || spell))) ? 1 : 0;
-    if (fatal) yield* save(p, from, false, followDraw);
+    if(fatal && batch)batch.set(p,[from,0]);
+    else if (fatal) yield* save(p, from, false, followDraw);
     if (loss) return;
     if(from && !from.dead && from!==p){
       if(from.hero===135 && spell && from.id===g.active && !from.spin.includes(p.id))from.spin.push(p.id);
@@ -1134,7 +1166,7 @@ function* runMatch(g,projection=null) {
           yield* draw(from,1,"爆裂护盾");
           yield* myst(from,1,false,false,"爆裂护盾");
         }
-        if(!frame.viSpent?.has(from.id) && !p.dead && !p.returning && !from.dead && from.spent<useLimit(from) &&
+        if(!fatal && !frame.viSpent?.has(from.id) && !p.dead && !p.returning && !from.dead && from.spent<useLimit(from) &&
           (yield* yes(from,"透体之劲 · 消耗 1 次神秘牌额度，对"+name(p)+"追加 1 点伤害？",
              !p.fury && !(p.hero===87&&p.wounded) && score(from,p)>0?9:-10))){
           (frame.viSpent??=new Set()).add(from.id);
@@ -1175,7 +1207,7 @@ function* runMatch(g,projection=null) {
       )
         yield* hurt(p, from, 1, "技", false, "狂沙猛攻");
     }
-    if ((p.hero === 94 && attack && !p.dead && !p.returning))
+    if ((p.hp>0 && p.hero === 94 && attack && !p.dead && !p.returning))
       yield* draw(p, 1, "护卫");
     if (from && !from.dead) {
       if (from.hero === 88 && (attack || spell)) {
@@ -1189,7 +1221,7 @@ function* runMatch(g,projection=null) {
       }
       if (from.hero === 93 && echo && attack && n >= 2) from.repeat.push(p.id);
       if (attack && wid(from) === 61) yield* heal(from,dealt);
-      if (attack && wid(from) === 59 && !p.dead)
+      if (p.hp>0 && attack && wid(from) === 59 && !p.dead)
         yield* dismantle(from, p, true);
       if ((from.hero === 111) && spell) {
         const injured = targets(from,true).filter(t => t.hp < healLimit(t) && t.burn === null);
@@ -1211,7 +1243,7 @@ function* runMatch(g,projection=null) {
       }
 
     }
-    if(windHit && !from?.boundEnd && from?.hero===120 && !from.ult && !from.dead && visible(from,p) && !p.dead &&
+    if(!fatal && windHit && !from?.boundEnd && from?.hero===120 && !from.ult && !from.dead && visible(from,p) && !p.dead &&
       (yield* yes(from,"狂风绝息斩 · 对"+name(p)+"追加 1 点伤害并回复护盾？",score(from,p)+2))){
       from.ult=true;
       const gain=!from.fixedShield;
@@ -2059,7 +2091,7 @@ function* runMatch(g,projection=null) {
       yield event("deal", name(p) + " 购买 " + n + " 张神秘牌", p, null, {
         qty: n,
       });
-      for (let c of chosen) remove(g.pile, c);
+      for (let c of chosen) {remove(g.pile, c);g.onPileDraw?.()}
       empty();
       let gained = 0;
       for (let c of chosen)
@@ -2222,7 +2254,7 @@ function* runMatch(g,projection=null) {
           yield* markScout(x);
           let chosen = yield* pickM(x, pool, "宝藏发掘 · 选择一张神秘牌");
           remove(pool, chosen);
-          remove(g.pile, chosen);
+          {remove(g.pile, chosen);g.onPileDraw?.()}
           empty();
           yield event("refill", name(x) + " 通过宝藏发掘选取一张神秘牌", x, null, {
               treasure:true,
@@ -2329,7 +2361,7 @@ function* runMatch(g,projection=null) {
           g.pile.slice(0, 3),
           "密钥 · 选择一张，其余原序放回",
         );
-        remove(g.pile, t);
+        {remove(g.pile, t);g.onPileDraw?.()}
         empty();
         if (p !== me)
           yield event("refill", name(p) + " 选取一张神秘牌", p, null, {
@@ -2621,6 +2653,16 @@ function* runMatch(g,projection=null) {
       ) &&
       !(q.s === 2 && !q.spell) &&
       score(p, q) > 0;
+    function forecastSlash(t){
+      const four=[96,99].includes(p.hero)&&p.cycle===3;
+      if(t.fury||t.hero===87&&t.wounded||p.hero===101&&!p.ult)return 0;
+      if(t.armor?.id===38&&wid(p)!==24&&p.hero!==134&&!(p.hero===120&&p.ult))return 1;
+      return dmg(p)+p.power+Number(p.shield!=null)+Number(p.hero===131&&!!p.valor)+
+        Number(p.hero===120&&!!p.ult)+Number(four)+Number(four&&p.hero===96)+
+        Number(p.hero===93&&p.shots===1)+Number(wid(p)===44&&!t.hand.length)+
+        Number(p.hero===131&&!frame.blindSpent?.has(p.id)&&t.scout===p.id&&!frame.revealing?.has(t.id));
+    };
+    if(p===me)g.forecastSlash=forecastSlash;
     const atkScore = (q) => {
       const seen = knowsHand(p,q);
       const canDodge = seen
@@ -2632,6 +2674,7 @@ function* runMatch(g,projection=null) {
         score(p, q) +
         (canDodge ? -0.3 : 1.3) +
         (careful && p.power ? (safeBoost(q) ? 6 : -6) : 0) +
+        (q.marks===p.id && forecastSlash(q)===q.hp+shields(q)-1 ? 2.1 : 0) +
         (lethal ? 1.15 : 0) +
         (seen && lethal && !canDodge ? 1.7 : 0) -
         ((sees(p,q) && q.m.some((c) => c.id === 21))
@@ -3521,6 +3564,8 @@ function* runMatch(g,projection=null) {
     if(hunting)yield* draw(p,2,"猎手本能",false,A);
     if(regular){
       if(p.hero===135)p.fury=false;
+      yield* bundle(delayedHits());
+      function* delayedHits(){
       if(p.inside!=null){
         const t=ps[p.inside];
         delete p.inside;
@@ -3563,6 +3608,8 @@ function* runMatch(g,projection=null) {
       }
       if(stop())return;
     }
+    }
+    if(stop())return;
     if(g.pending)yield* resolveClaim();
     if (p.dead || p.returning || g.pending) return;
     }
