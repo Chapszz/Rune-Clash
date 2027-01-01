@@ -5067,7 +5067,7 @@ function effect(a) {
       const slashHit=fx==="hit" && /杀(?:＋神秘牌)?$/.test(a.cause||"");
       seat.classList.add(fx==="absorb"?"graze25":"impact25");
       if(slashHit){
-        const [cx,cy]=locationOf(frame);
+        const [cx,cy]=locationOf(frame.querySelector(".heroArt") || frame);
         const cut=document.createElement("div");
         cut.className="slashCut23";
         cut.style.cssText="left:"+cx+"px;top:"+cy+"px";
