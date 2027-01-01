@@ -5018,6 +5018,17 @@ function effect(a) {
       const motion={duration:cfg.speed===1?320:260,easing:"ease-out"};
       frame.hitMotion663?.cancel();
       impact=frame.hitMotion663=animate(frame,shake,motion);
+      if(fx==="hit" && a.num>0 && impact && seat.classList.contains("dying27")){
+        const banner=frame.querySelector(".critical27");
+        seat.classList.remove("dying27");
+        banner?.style.setProperty("display","none","important");
+        const reveal=()=>{
+          if(!frame.isConnected || frame.hitMotion663!==impact)return;
+          seat.classList.add("dying27");
+          banner?.style.removeProperty("display");
+        };
+        impact.finished.then(reveal,reveal);
+      }
       if(a.slashExtra>0){
         const tag=document.createElement("div");
         const [x,y]=locationOf(frame);
