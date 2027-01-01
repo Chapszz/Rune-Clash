@@ -2193,15 +2193,11 @@ function* runMatch(g,projection=null) {
     const sequence=id===26 ? route(p.id).filter(x=>visible(p,x)) :
       [34,53,62].includes(id)?clockwise(p,qs):qs;
     const focused=sequence.length>1 && [26,34,53,62].includes(id);
-    let announced=false;
     function* markScout(x){
       if(p.hero!==131 || p.valor || x===p || x.dead || p.dead || colorImmune(x,c))return;
       if(x.scout!==p.id)frame.revealing.add(x.id);
       x.scout=p.id;
-      if(!announced){
-        announced=true;
-        yield event("scout","",p,x,{reveals:true});
-      }
+      yield event("scout","",p,x,{reveals:true});
     }
     function* focus(t,i){
       if(i)yield targetCue(p,t);
