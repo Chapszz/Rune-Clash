@@ -114,7 +114,7 @@ function rustle(d = 0.17, hz = 3100, amp = 0.09, delay = 0, bus = "sfx") {
   src.start(s);
 }
 import clips from "./voices.js";
-const lineURL=id=>"./voices/"+id+(id==="mirror87"||String(id).startsWith("encore96-")?".wav":".mp3");
+const lineURL=id=>"./voices/"+id+(["mirror87","illusion87","duel96"].includes(id)||String(id).startsWith("encore96-")?".wav":".mp3");
 let current;
 const voices = new Set(), activeLines=new Map();
 let lineNumber=0;
@@ -122,7 +122,9 @@ export function warmImpacts(heroes){
   if(!ac || !vol?.sound)return;
   if(heroes.includes(96))for(const i of [1,2])warm(lineURL("encore96-"+i));
   if(heroes.includes(94))warm(lineURL(84));
-  if(heroes.includes(87))warm(lineURL("mirror87"));
+  if(heroes.includes(87)){warm(lineURL("mirror87"));warm(lineURL("illusion87"))}
+  if(heroes.includes(96))warm(lineURL("duel96"));
+  if(heroes.includes(106)){warm(lineURL(156));warm(lineURL(157))}
   if(heroes.includes(101))warm("./voices/45.mp3"); if(heroes.includes(103))for(const id of [119,121,"bar2","bar3","bar4"])warm("./voices/"+id+".mp3");
   for(const hero of heroes){
     const id=clips[hero]?.["受伤时"];
@@ -382,6 +384,7 @@ export function cycleVoice(hero, ids, avoid) {
 export function say(hero, key, important = false, onStart) {
   if(onStart && (!vol?.sound || !vol.voice))return onStart();
   if (!vol?.sound || !vol.voice) return;
+  if(key==="illusion87"||key==="duel96")return playLine(hero,key);
   if(hero===96 && /^encore96-[12]$/.test(key))return playLine(hero,key);
   const bank = clips[hero];
   if(bank && ["二技","闪避","揭露"].includes(key)){

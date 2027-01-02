@@ -256,7 +256,7 @@ function mystCard(c) {
     col = c.color || m.copies[0] || "混";
   return (
     '<article class="paper itemPaper c' +
-    col +
+    col + (c.copy?" copy":"") +
     '"><div class="illustration">' +
     crop(c.id) +
     "<strong>" +
@@ -408,7 +408,7 @@ function stand(p) {
   if (p.dead) return '<span class="buried">' + name(p) + "</span>";
   const ult = H[p.hero].skills.find((o) => o[1] === "大招");
   return (
-    '<div class="standFrame">' +
+    '<div class="standFrame'+((p.hide||p.valor&&!p.valorPending||p.hero===87&&p.hp===1)&&!p.stasis&&!p.untouch&&p.inside==null?' slashVeil':'')+'">' +
     portrait(p) +
     '<div class="standCaption">' +
     (ult
@@ -542,6 +542,7 @@ function home() {
   close(true);
   page = "home";
   g = null;
+  delete world.dataset.dragonEnd;
   world.className = "home";
   musicTheme("home");
   top();
@@ -732,7 +733,7 @@ function rules() {
   const sections = [
     [
       "2v2 团队战",
-      "蓝红两队各两人。随机决定先手，顺时针按先手、对方两人、先手队友循环。所有人使用普通手牌，消灭对方全队获胜。无首杀和普通赏金，悬赏令照常生效。2v2 积分独立，胜方每人 +10，每击杀一人另加 2 分，负方每人 −10。",
+      "蓝红两队各两人。随机决定先手，顺时针按先手、对方两人、先手队友循环。所有人使用普通手牌，消灭对方全队获胜。仅启迪有击杀和助攻赏金，悬赏令照常生效。2v2 积分独立，胜方每人 +10，每击杀一人另加 2 分，负方每人 −10。",
     ],
     [
       "身份与胜利",
@@ -741,13 +742,13 @@ function rules() {
     ],
     [
       "手牌与距离",
-      "初始 4 点生命，坚韧初始 5 点。灰格为普通护盾，金色流光格为光辉护盾。护盾先抵挡伤害，再扣生命。额外护盾可叠加，先于固定槽消耗。所有英雄（包括执政官）的手牌库均为三杀三闪，起手自选四张。主宰起手选五张，并获得一张神秘牌。摸牌阶段先自选两张手牌，再从神秘牌库底摸一张神秘牌（卡牌大师摸两张），手牌最多六张。手牌背面均为一金币，花费、使用和弃置后回到自己的手牌库。",
+      "初始 4 点生命，坚韧初始 5 点。灰格为普通护盾，金色流光格为光辉护盾。护盾先抵挡伤害，再扣生命。额外护盾可叠加，先于固定槽消耗。所有英雄（包括执政官）的手牌库均为三杀三闪，起手自选四张。主宰每回合杀的使用上限 +1。摸牌阶段先自选两张手牌，再从神秘牌库底摸一张神秘牌（卡牌大师摸两张），手牌最多六张。手牌背面均为一金币，花费、使用和弃置后回到自己的手牌库。",
       "每回合默认可使用一次杀。距离按存活英雄的最短座次计算。受到杀时可打出闪抵挡，响应打出的杀不扣主动次数。",
     ],
     [
       "购买与弃牌",
-      "常规回合可用至少 2 张手牌，从牌库顶等量购买一次神秘牌，仅剩最后一张时可单买。精密允许分两次购买。默认每回合可使用三张神秘牌。回合外响应不占次数。",
-      "弃牌阶段手牌、神秘牌各保留三张。武器和防具各一件。武器可卸下或替换。",
+      "常规回合可用至少 2 张手牌，从牌库顶等量购买一次神秘牌，仅剩最后一张时可单买。精密允许分两次购买。默认每回合可使用四张神秘牌，巫术为五张。回合外响应不占次数。",
+      "弃牌阶段手牌默认保留三张，神秘牌默认保留四张（巫术五张）。武器和防具各一件。武器可卸下或替换。",
     ],
     [
       "重铸",
@@ -756,8 +757,8 @@ function rules() {
     ],
     [
       "临死与赏金",
-      "临死时可自己支付金币买活。首次花费 2 金币，之后花费 3 金币。启迪可用 2 金币买活自己或其他英雄。腐败药水可救自己或他人。从自己开始依次询问，获救后生命回复至 1 点。致命伤害不触发受伤技能。",
-      "未救活者阵亡，佛耶戈可通过君命接管阵亡者的资源。对局继续时自动领取赏金，首杀摸 2 张手牌，之后每次击杀摸 1 张。受牌库和消耗战限制。仅在其他英雄的常规回合结束时可传送，传送的额外回合跳过摸牌，不能买牌或再次传送，不提前结算延迟效果。及时救难的额外回合可以摸牌、购买，常规准备与延迟效果仍等到原定回合。",
+      "临死时可自己支付金币买活。首次花费 2 金币，之后花费 3 金币。启迪可用 2 金币买活自己或其他英雄。腐败药水可救自己或他人。从自己开始依次询问，获救后生命回复至 1 点。临死者不能救援其他英雄。致命伤害不触发受伤技能。",
+      "未救活者阵亡，佛耶戈可通过君命接管阵亡者的资源。仅启迪可获得击杀赏金 2 张或助攻赏金 1 张。整局曾对阵亡者扣血且仍存活的非击杀者各计一次助攻。悬赏令另算。受牌库和消耗战限制。仅在其他英雄的常规回合结束时可传送，传送的额外回合跳过摸牌，不能买牌或再次传送，不提前结算延迟效果。及时救难的额外回合可以摸牌、购买，常规准备与延迟效果仍等到原定回合。",
     ],
     [
       "消耗战",
@@ -1685,7 +1686,7 @@ function syncInventory63(p){
         a.onDock51=display;
         // Covers a fast replay/skip path that doesn't create a flight.
         setTimeout(()=>{if(a.onDock51===display){delete a.onDock51;display()}},1300);
-      }else setTimeout(display,kaynDraw(a)??(["赏金","悬赏令"].includes(a.why)?60:(drawTiming(a,cfg.speed)?.span??610)));
+      }else setTimeout(display,kaynDraw(a)??(["赏金","启迪助攻","悬赏令"].includes(a.why)?60:(drawTiming(a,cfg.speed)?.span??610)));
     }else if(!(a.fx==="inspect" && a.who===p.id && !a.success))display();
   }
   rise(m-old.m,true);
@@ -1847,13 +1848,11 @@ function refresh(aimOnly = false) {
           ? '<span class="tomb">†</span>'
           : '<div class="auras">' +
             (p.burn != null && !p.burnImpact ? fireBorder() : "") +
-            (p.stasis || p.untouch || p.hide || p.inside!=null
+            (p.stasis || p.untouch || p.inside!=null
               ? '<span class="untouch">' +
                 (p.stasis
                   ? "调和命运"
-                  : p.hide
-                      ? "游击队"
-                      : p.inside!=null ? "裂舍影" : "阿尔法突袭") +
+                  : p.inside!=null ? "裂舍影" : "阿尔法突袭") +
                 "</span>"
               : "") +
             "</div>") +
@@ -2533,13 +2532,14 @@ function statusRail(p) {
     );
   }
   if(p.scout!=null)tag("揭露",p.scout,H[131].skills[0][2],"#69ebdc");
+  if(p.hero===87&&p.hp===1)tag("镜花水月",p.id,H[87].skills[2][2],"#ff86cb");
   if(p.valor)tag("华洛",p.id,H[131].skills[2][2],"#ffda84");
   if(p.inside!=null)tag("潜行",p.id,"不可被选定，已潜入"+name(g.ps[p.inside]),"#dd9cee");
   for(const x of g.ps)if(!x.dead && x.inside===p.id)tag("裂舍影",x.id,H[130].skills[2][2],"#ff7590");
   for(const c of p.contracts||[])if(!g.ps[c.by]?.dead)tag("悬赏 +"+c.qty,c.by,M[142].text,"#f2c174");
   if(p.skipActionBy!=null)tag("击飞",p.skipActionBy,"下个常规回合跳过出牌阶段。","#ffbc76");
   
-  if(p.onLoan)tag("及时救难",p.rescuer,"额外回合结束时未完成击杀，将直接阵亡，无法救援。","#ff87ce");
+  if(p.onLoan)tag("及时救难",p.rescuer,"额外回合结束时未完成击杀，守护天使优先生效，否则直接阵亡。","#ff87ce");
   if(p.hero===134 && p.overload)tag("超载 ×"+p.overload,p.id,H[134].skills[1][2],"#ddafff");
   if(p.hunt)tag("猎手本能",p.id,H[134].skills[2][2],"#dda1ff");
   if(p.mobilize)tag("杀 +"+p.mobilize,p.id,M[140].text);
@@ -2626,6 +2626,7 @@ function statusRail(p) {
         "#7ed5ff",
       );
 
+  if(p.rallyRange)tag("动员大会",p.id,"本回合下一张杀无距离限制","#ffc859");
   if (p.fireNext) tag("闪现", p.id, spellText[2], "#fbdf6d");
   if (g.active === p.id && g.stage.includes("出牌"))
     for (const [key, id] of [
@@ -3202,6 +3203,17 @@ function dispatch(n) {
     }
   }
   if (input.fx === "endTurn") {
+    if(page==="match" && input.hero===106 && !g.extra && g.pile.length && !g.ps[input.who].dead){
+      const node=document.createElement("strong"),id=input.who;
+      node.className="turnRibbon "+(id===0?"turnCenter":"seatTurn");
+      node.dataset.turn="回合结束";node.textContent=(id===0?"你的":"")+"回合结束";
+      const host=id===0?floating:el("seats").querySelector('[data-seat="'+id+'"]');
+      const frame=id!==0&&host.querySelector(".standFrame");
+      if(frame){const [x,y,w]=locationOf(frame);node.style.left=x+"px";node.style.top=y+"px";node.style.width=w+"px"}
+      node.style.zIndex=75;
+      world.append(node);world.dataset.dragonEnd=String(id);
+      animate(node,[{opacity:0},{opacity:1,offset:.17},{opacity:1,offset:.8},{opacity:0}],{duration:1660/cfg.speed}).finished.then(()=>node.remove(),()=>node.remove());
+    }
     // Keep the journal in order while teleport determines the next seat.
     waiting=false;
     rememberPlay(input);
@@ -3326,6 +3338,8 @@ function turnLabel(a) {
 function turnTransition(a) {
   el("report653")?.replaceChildren();
   const token = a.transition = (a.transition || 0)+1;
+  if(world.dataset.dragonEnd===String(a.previousSeat))a.previousSeat=null;
+  delete world.dataset.dragonEnd;
   const same = a.previousSeat===a.who;
   const duration = Math.round(1660/cfg.speed);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -3516,7 +3530,7 @@ function resumeTask() {
       a.pickedUp = true;
       g.chosenDraw = false;
     }
-    if(a.fx==="draw" && a.ordinary && ["赏金","悬赏令"].includes(a.why) && (!a.who || !a.faces)){
+    if(a.fx==="draw" && a.ordinary && ["赏金","启迪助攻","悬赏令"].includes(a.why) && (!a.who || !a.faces)){
       rememberPlay(a);
       if(a.who) sound("moveCard");
       auto(a.who?60:610,()=>next());
@@ -3618,7 +3632,7 @@ function resumeTask() {
         btn("ans:" + a.auto, "放弃", "tiny");
     } else promptBox(a);
   }
-  if(page==="match"&&!a.alerted&&(["respond","rps"].includes(a.kind))){a.alerted=true;sample("attention27")}
+  if(page==="match"&&!a.alerted&&(["respond","rps","choose"].includes(a.kind))){a.alerted=true;sample("attention27")}
   // Only cancellation resumes the previous decision. A new prompt owns its full budget.
   limit =
     a.kind === "action"
@@ -4505,7 +4519,7 @@ function rememberPlay(a) {
   }
   if (a.fx === "request" || a.fx === "start") return;
   if (
-    !a.converting && a.fx !== "trap" &&
+    !a.converting && a.fx !== "trap" && a.fx !== "trapReturn" &&
     (a.card || a.hand || (a.fx === "slash"))
   ) {
     if(a.wardRoot){
@@ -4701,7 +4715,7 @@ function abilityPanel(a) {
         : title === "安魂曲"
           ? "逐层释放 " + p.stack + " 层契约"
           : title === "巨神之力"
-            ? "首次摸牌，选择补满一种牌"
+            ? "首次摸牌，手牌补至 6 张或神秘牌补至 4 张"
             : title === "护卫"
               ? (a.guardText || "成为杀的目标，先摸一张神秘牌")
               : title === "点燃"
@@ -4859,7 +4873,7 @@ function prepareReturn62(a){
   motion.finished.then(()=>{if(flying.isConnected && !paused)sample("confirm41")},()=>{}).finally(()=>flying.remove());
 }
 function bountyText63(a){
-  return a.rewards.map(r=>avatar(r.id)+(r.base&&a.firstBlood?" 首杀":"")+
+  return a.rewards.map(r=>avatar(r.id)+(r.base?(r.id===a.killerId?" 启迪击杀":" 启迪助攻"):"")+
     " 赏金 ×"+r.coins+(r.bonus?"（悬赏令 +"+r.bonus+"）":"")+
     (r.accepted<r.coins?" · 可入手 "+r.accepted+" 张":"")).join("　");
 }
@@ -4965,6 +4979,7 @@ function effect(a) {
       "deal",
       "plant",
       "trap",
+      "trapReturn",
       "recast",
       "refill",
       "rescueGold",
@@ -5038,6 +5053,7 @@ function effect(a) {
   if(a.why==="形态切换" && fx==="draw")ms=Math.max(850,Math.round(1150/cfg.speed));
   if((a.lotusFollow && !quick) || (who!==0 && fastSkillDraw(a)))ms=Math.round(ms*.8);
   if(kaynDraw(a) && !a.ordinary)ms=kaynDraw(a);
+  if(fx==="trapReturn")ms=Math.max(650,1050/cfg.speed);
   if(fx==="drop")ms=Math.round(ms*.965);
   if(fx==="block" && a.hand==="闪" && !panel && !a.skillName && a.spellId==null)
     ms-=Math.min(90,Math.round(ms*.06));
@@ -5055,6 +5071,7 @@ function effect(a) {
         : ""
       : rich(a.text);
   if (fx === "deal") el("notice").innerHTML = summary(a);
+  
   if(fx==="bounty")el("notice").innerHTML=bountyText63(a);
   if(fx==="request" && a.requested)el("notice").innerHTML=avatar(a.who)+" "+replyHint(a).replace("请打出","需打出");
   if (fx === "soul")
@@ -5067,6 +5084,7 @@ function effect(a) {
     (fx==="mana" && who!==0)
   )
     el("notice").innerHTML = "";
+  if(fx==="trapReturn")el("notice").textContent=a.text;
   if (fx !== "roll" && !quick) rememberPlay(a);
   if(fx==="equip")el("notice").replaceChildren();
   if(fx==="counter"&&a.hero===96&&a.hand==="杀")voiceEvent(a);
@@ -5130,13 +5148,20 @@ function effect(a) {
         const power=Math.min(7,a.num??1);
         cut.style.width=(112+power*32)+"px";
         cut.style.marginLeft=-(56+power*16)+"px";
-        cut.innerHTML='<i style="height:'+(5+power*2)+'px"></i>';
+        cut.innerHTML='<i style="height:'+(8+power*2.5)+'px"></i>';
         world.append(cut);
+        if(fx==="hit" && a.cause==="提莫的蘑菇" && a.dealt>0){
+          const puff=document.createElement("div");
+          puff.className="sporeBlast";
+          puff.style.cssText="left:"+cx+"px;top:"+cy+"px";
+          puff.innerHTML='<b></b><i>'+crop(97)+'</i>'+Array.from({length:12},(_,j)=>'<em style="--angle:'+j*30+'deg;--reach:'+(j%2?93:125)+'px"></em>').join("");
+          world.append(puff);setTimeout(()=>puff.remove(),850);
+        }
         setTimeout(()=>cut.remove(),800);
       }
       // Animate translation independently of the current turn's glowing border.
       const amount=Math.max(1,a.num||1,a.slashExtra>0?a.slashTotal||1:1);
-      const kick=(fx==="absorb"?5:12)+Math.min(16,(amount-1)*(fx==="absorb"?3:4));
+      const kick=fx==="absorb"?5+Math.min(16,3*(amount-1)):18+Math.min(36,6*(amount-1));
       const shake=[0,-1,.86,-.58,.33,-.15,0].map((v,i)=>({
         translate:(kick*v)+"px "+(i%2?2:0)+"px"
       }));
@@ -5222,6 +5247,14 @@ function effect(a) {
   if (!quick) {forgePulse(a);voiceEvent(a);}
   if(fx==="revive")sound("heal");
   if (fx === "plant" || fx === "trap") html += mushroomFX(a, ms);
+  if(fx==="trapReturn"){
+    const [x,y]=cardPoint(a.target,"secret"),[u,v]=cardPoint(a.who,"secret");
+    const leaf=document.createElement("div");
+    leaf.style.cssText="position:absolute;pointer-events:none;z-index:88;left:"+x+"px;top:"+y+"px";
+    leaf.innerHTML=smallCard(a.card);
+    world.append(leaf);
+    animate(leaf,[{transform:"translate(-50%,-50%) scale(.75)"},{transform:"translate(-50%,-50%) translate("+((u-x)/2)+"px,"+((v-y)/2-105)+"px) rotate(-14deg) scale(1.15)"},{transform:"translate(-50%,-50%) translate("+(u-x)+"px,"+(v-y)+"px) scale(.35)",opacity:0}],{duration:Math.min(920,ms),easing:"ease-in-out"}).finished.then(()=>leaf.remove(),()=>leaf.remove());
+  }
   if (
     a.transfer ||
     (who !== 0 &&
@@ -5283,7 +5316,7 @@ function effect(a) {
     }
     if(fx==="draw" && a.ordinary && !a.transfer && a.why==="暗裔魔镰" && a.fixedFace==="闪" && a.qty>0){
       scytheFlight(a);
-    }else if (a.ordinary && !a.transfer && who !== 0 && (!["赏金","悬赏令"].includes(a.why)||a.faces)) {
+    }else if (a.ordinary && !a.transfer && who !== 0 && (!["赏金","启迪助攻","悬赏令"].includes(a.why)||a.faces)) {
       html +=
         Array.from(
           { length: a.qty },
@@ -6505,7 +6538,10 @@ function signChoices42(a,spectator=false){
   if(el("signs42"))return;
   const stage=document.createElement("section");
   stage.id="signs42";
-  const north=a.opponent,south=a.kind==="rps"?a.who:(north===a.who?a.target:a.who);
+  const source=a.secondRoll?a.opponent:a.who;
+  const other=a.kind==="rps"?(a.secondRoll?a.who:a.opponent):a.target;
+  const pair=duelSeats({who:source,target:other},g);
+  const north=pair.north.id,south=pair.south.id;
   const player=(side,id)=>'<div class="duelist42 '+side+'">'+avatar(id)+'<b>'+esc(name(g.ps[id]))+'</b></div>';
   stage.innerHTML=player("north42",north)+player("south42",south)+'<div class="answer42"></div>'+
     '<div class="result42">'+(spectator?"等待双方选择":"选择手势")+'</div>'+
@@ -6513,7 +6549,7 @@ function signChoices42(a,spectator=false){
   world.append(stage);
 }
 function revealSigns42(a){
-  const {north,south,result}=duelSeats(a);
+  const {north,south,result}=duelSeats(a,g);
   if(!el("signs42"))signChoices42({...a,opponent:north.id},south.id!==0);
   const stage=el("signs42");
   if(stage.inert)return;
@@ -6537,7 +6573,7 @@ function revealSigns42(a){
   line.innerHTML=!result?"平局":south.id===0?(result>0?"你赢了":"对手胜出"):avatar(result>0?south.id:north.id)+" 胜";
   if(a.why?.startsWith("傲慢赌徒")){
     const pts=a.why.match(/\d+/g).slice(0,2).map(Number);
-    if(a.target===0)pts.reverse();
+    if(south.id===a.target)pts.reverse();
     line.innerHTML+="　"+avatar(south.id)+" "+(pts[0]+Number(result>0))+" ∶ "+(pts[1]+Number(result<0))+" "+avatar(north.id);
   }
   animate(line, fade,{duration:190,delay:325,fill:"both"});

@@ -167,7 +167,7 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
     }
     if(hit===1 && !help && !q.h.guard && q.odds.win>.99999 && !s.path.length &&
         !s.twin && kind!=='trick' && q.marked==null && !p.h.refill) value+=120;
-    const reward = 18 + 5 * Number(!!(p.h.killReset || p.h.claim)) + Math.min(4, p.capacity - s.cash);
+    const reward = 18 + 5 * Number(!!(p.h.killReset || p.h.claim)) + Math.min(v.attr?0:p.baseBounty, p.capacity - s.cash);
     value += reward * (1 - help) + help * 4 + (q.odds.win * 65 - q.odds.loss * 90) * (1 - help);
     // A kill ends the projection for re-targeting. Credit the initiative of taking
     // it immediately, including the ability to spend the bounty after resolution.
@@ -190,7 +190,8 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
       if(q.hp>0 && q.h.guard && slash && !v.attr && q.cards<6){q.cards++;q.face=null}
     }
     if(dealt){
-      const heal = Math.min(p.limit - s.hp, restoreOnHit(v, spell || slash && (s.power || s.twin), slash ? s.weapon : 0, dealt));
+      const baseHeal=restoreOnHit(v, spell || slash && (s.power || s.twin), slash ? s.weapon : 0, dealt);
+      const heal=Math.min(p.limit-s.hp,baseHeal+Number(baseHeal>0 && s.armor===38));
       if (heal > 0) {
         s.hp += heal;
         value += heal * 2.3;

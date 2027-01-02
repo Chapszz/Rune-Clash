@@ -534,3 +534,16 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 #world #signs42 .duelist42 b{text-shadow:2px 3px #000;letter-spacing:1px}
 
 .fan.secret.valorDim .leaf:not(.eligible){filter:brightness(.48)}
+
+#world .seat .standFrame.slashVeil>.heroArt{opacity:.49!important;transition:opacity .22s}
+#world .copy:is(.mini,.eq,.itemPaper){opacity:.78;box-shadow:inset 0 0 0 3px #ff5b68,0 0 11px #d51342}
+#world .copy:is(.mini,.eq,.itemPaper)::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#ff1a344d,#bd002439);pointer-events:none;border-radius:inherit;z-index:4}
+#world .slashCut23 i:only-child{filter:drop-shadow(0 0 3px #ff1800) drop-shadow(0 0 7px #ff0924)}
+.sporeBlast{position:absolute;pointer-events:none;z-index:52;width:0;height:0}
+.sporeBlast b,.sporeBlast i,.sporeBlast em{position:absolute;display:block}
+.sporeBlast b{width:215px;height:176px;left:-108px;top:-88px;background:radial-gradient(#fffbaa 10%,#cbff25 39%,#6baf22 46%,#281035 48%,#b42ef1 62%);clip-path:polygon(0 40%,30% 37%,14% 6%,42% 25%,55% 0,61% 30%,92% 6%,77% 42%,100% 52%,74% 62%,96% 96%,57% 77%,36% 100%,35% 71%,4% 90%,22% 55%);animation:sporePop .71s both}
+.sporeBlast i{width:78px;height:78px;left:-39px;top:-58px;overflow:hidden;border-radius:50%;border:4px solid #23132e;animation:sporePop .65s both}
+.sporeBlast i>*{width:100%!important;height:100%!important}
+.sporeBlast em{width:12px;height:12px;background:#d7ff40;border:3px solid #291435;border-radius:50%;animation:sporeOut .75s both}
+@keyframes sporePop{0%{transform:scale(.15) rotate(-16deg)}28%{transform:scale(1.12) rotate(6deg)}68%{opacity:1}100%{transform:scale(.92);opacity:0}}
+@keyframes sporeOut{from{transform:rotate(var(--angle)) translateX(16px)}to{transform:rotate(var(--angle)) translateX(var(--reach)) scale(.4);opacity:0}}

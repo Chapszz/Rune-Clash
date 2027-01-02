@@ -69,7 +69,7 @@ export function configureCue(a) {
   let skill = a.skillName;
   if (a.fx === "ability")
     skill ??= h.skills.find((s) => a.text.includes(s[0]))?.[0];
-  if(a.fx==="draw" && a.hero===133 && a.why==="爆裂护盾")return;
+  if(a.fx==="draw" && (a.hero===133 && a.why==="爆裂护盾" || a.hero===108 && a.why==="巧手"))return;
   if (a.fx === "draw" && !a.transfer && a.why !== "巨神之力")
     skill =
       h.skills.find((s) => s[0] === a.why)?.[0] ||
@@ -99,6 +99,7 @@ export function configureCue(a) {
 export function voiceEvent(a,onReveal) {
   if (a.heard || (a.hero===133 && a.fx==="draw" && a.why==="爆裂护盾")) return;
   a.heard = true;
+  if(a.specialLine)return say(a.hero,a.specialLine,true);
   const { hero: h, victim: t, fx, skillName: n } = a;
   if(h===101 && fx==="ability" && n==="安魂曲")return say(101,"2号大招发动时",true);
   if(h===96 && fx==="curtainCall")return say(h,"encore96-"+(1+(a.count-1)%2));
@@ -190,7 +191,7 @@ export function voiceEvent(a,onReveal) {
       h,
       (a.handDraw?.qty??a.qty) === 4 ? "1号技能发动摸4张牌时" : "1号技能发动摸三张牌时",
     );
-  if (n === "巧手") return say(h, a.ordinary ? "神秘牌打完时" : "手牌打完时");
+  if(n==="巧手")return a.emptyKind?say(h,a.emptyKind==="secret"?"神秘牌打完时":"手牌打完时"):undefined;
   if (n === "种蘑菇") return say(h, /^2号技能发动时版本/);
   if (n === "艾欧尼亚热诚" || n === "契约") return;
   const i = n === "死亡莲华" ? 3 : H[h].skills.findIndex((s) => s[0] === n) + 1;

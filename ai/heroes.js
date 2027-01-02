@@ -106,7 +106,7 @@ export function strikeStats(s, v) {
   const h = v.self.h,
     fourth = !!h.fourth && s.cycle === 3;
   return {
-    damage: s.attack + Number(!!v.self.valor && !!h.eagle) + s.power + Number(v.self.lit) + Number(!!h.wind && v.self.ult) + Number(!!h.second && s.shots === 1) + Number(fourth) + Number(fourth && h.fourth === 'song'),
+    damage: s.attack + Number(!!v.self.valor && !!h.eagle) + s.power + Number(v.self.lit) + Number(!!h.wind && v.self.ult) + Number(!!h.second && s.shots%2 === 1) + Number(fourth) + Number(fourth && h.fourth === 'song'),
     need: s.twin || fourth && h.fourth === 'double' ? 2 : 1,
     pierce: h.plasma || s.weapon === 24 || h.wind && v.self.ult,
     song: fourth && h.fourth === 'song'

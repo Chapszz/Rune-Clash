@@ -82,7 +82,7 @@ export function skill(s, v, m, q) {
       return -0.3;
     case 'spirit':
       s.spirit = true;
-      return s.ammo && s.left && (s.shots === 1 || s.ammo > 1) ? 1.3 : -0.3;
+      return s.ammo && s.left && (s.shots%2 === 1 || s.ammo > 1) ? 1.3 : -0.3;
     case 'reload':
       if (v.attr || s.cash === p.capacity) return -10;
       s.stop = true;

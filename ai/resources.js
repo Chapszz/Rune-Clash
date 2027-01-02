@@ -25,10 +25,10 @@ export function removal({cards, secret, face, secrets, weapon, armor, hp, limit,
     add('weapon',0,angel?14:threat?10:6,angel?5:threat?3.5:1.9);
   }
   if(armor){
-    const heal=armor===38 && hp<limit && !ignited;
+    const sustain=armor===38 && hp<limit && !ignited;
     const crack=attack.ready && !attack.pierce && attack.damage>=2 && armor===38;
-    const lethal=crack && attack.damage>=hp+shield+Number(heal);
-    add('armor',0,lethal?12:heal&&!crack?-4:crack?9.5:6.7,lethal?4:heal&&!crack?-2:2.1);
+    const lethal=crack && attack.damage>=hp+shield;
+    add('armor',0,lethal?12:sustain&&!crack?8:crack?9.5:6.7,lethal?4:sustain&&!crack?3:2.1);
   }
   choices.sort((a,b)=>b.score-a.score);
   return choices;

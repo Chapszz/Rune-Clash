@@ -1,7 +1,7 @@
 // Seating is a view concern. Rules and the score are always resolved in initiator order.
 export const gestures = ["石头", "剪刀", "布"];
-export function duelSeats(a) {
-  const flipped = a.target === 0;
+export function duelSeats(a,g) {
+  const flipped = a.who!==0 && (a.target===0 || !g?.duo || g.ps[a.target].role===g.ps[0].role);
   return {
     north: { id: flipped ? a.who : a.target, play: flipped ? a.left : a.right },
     south: { id: flipped ? a.target : a.who, play: flipped ? a.right : a.left },

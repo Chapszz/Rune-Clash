@@ -9,7 +9,7 @@ import { skill } from './skills.js';
 import { strikeStats } from './heroes.js';
 const strike = k => ['slash', 'asKill', 'virtual'].includes(k);
 const active = m => strike(m.kind) || ['cast', 'clear', 'buy', 'recast', 'discard', 'weapon', 'armor', 'echoGear'].includes(m.kind);
-const canReach = (s, q) => q.attackable && !(q.h.once && q.hp === 1) && (s.hunt || q.exposedToSpin || s.first && s.eagle || s.freeRange || (s.spirit && !q.wall) || q.distance <= s.range);
+const canReach = (s, q) => q.attackable && !(q.h.once && q.hp === 1) && (s.rallyRange || s.hunt || q.exposedToSpin || s.first && s.eagle || s.freeRange || (s.spirit && !q.wall) || q.distance <= s.range);
 const useful = (q, id) => hostile(q) && q.legal && !(q.h.once && q.wounded && [16, 36, 53, 62].includes(id));
 const floor = (a, b) => Math.max(0, a - b);
 
@@ -36,7 +36,7 @@ function initial(v) {
     power: p.power,
     twin: p.twin,
     cycle: p.cycle,
-    freeRange: p.freeRange,
+    freeRange: p.freeRange,rallyRange:p.rallyRange,
     spell: p.spell,
     acted: p.acted,
     used: p.used,
@@ -275,7 +275,7 @@ function equip(s,v,id,card){
         hostile(t)&&!t.fury&&!t.vessel&&lethal(next,t)&&(s.left<=0||!lethal(s,t)));
       if(!rescue&&!finish)return -100;
     }
-    if(s.weapon===77 && id!==77 && !p.unlimited)s.left=Math.max(0,(p.h.second?2:p.h.ammoFromSecrets?s.played:p.h.actionDraw?1+p.kills:1+p.missing)+s.overload+s.mobilize-s.shots+s.rageShots);
+    if(s.weapon===77 && id!==77 && !p.unlimited)s.left=Math.max(0,(p.h.second?2:p.h.ammoFromSecrets?s.played:p.h.actionDraw?1+p.kills:1+p.missing)+p.domination+s.overload+s.mobilize-s.shots+s.rageShots);
     if(id===77)s.left=Infinity;
     s.chase=null;
     if(id===121)s.shield++;
@@ -285,10 +285,8 @@ function equip(s,v,id,card){
   }
   if (s.armor === id || s.guard) return -100;
   let gain = s.armor ? -0.85 : 2.2;
-  if (s.armor === 38 && s.hp < p.limit && !p.ignited) {
-    s.hp++;
-    gain += 2.7;
-  }
+  if(s.armor===38)return -100;
+  if(id===38 && s.hp<p.limit && !p.ignited)gain+=2;
   if (id === 38 && s.seats.some(x => hostile(x) && x.attack > 1)) gain += 1;
   s.armor = id;
   s.guard = true;
@@ -399,7 +397,7 @@ function step(prev, v, m) {
     }
     if (stats.song) {gain+=Math.min(9,4+p.encore*2);s.stop=true;} else if(!chase)s.left--;
     s.cycle = (s.cycle + 1) % 4;
-    if(p.h.scythe && !s.weapon && !v.attr && s.dodges<3 && s.cash<6){
+    if(p.h.scythe && !v.attr && s.dodges<3 && s.cash<6){
       s.dodges++;s.cash++;gain+=1.25+v.policy.style*.4;
     }
     if(chase)s.chase=null;
@@ -408,7 +406,7 @@ function step(prev, v, m) {
     s.first = false;
     s.power = 0;
     s.twin = false;
-    s.freeRange = false;
+    s.rallyRange=s.freeRange = false;
     s.used = true;
     gain -= k === 'virtual' ? 0 : k === 'slash' ? 0.36 : Math.max(0.48, (p.owned[m.slot]?.keep || 2) * 0.18);
     if (p.h.refill && !s.cash && !v.attr) gain += 1.9;
@@ -458,7 +456,7 @@ function step(prev, v, m) {
       gain *= focusWeight(p,q,v);
     } else if (s.spell === 1) {
       if (s.hp >= p.limit || p.ignited) return null;
-      s.hp++;
+      s.hp=Math.min(p.limit,s.hp+(s.armor===38?2:1));
       if (!v.attr && s.cash < p.capacity && p.stock.some(x=>x==='闪'||x==='万能')) {
         s.cash++;
         s.dodges++;
@@ -483,7 +481,7 @@ function step(prev, v, m) {
     s.stop = true;
     gain = p.h.fourth==='song' && s.cycle===3 ? 7 : s.hp <= 2 ? 2 : 0.67;
   } else if (k === 'armor' || k === 'weapon' || k === 'discard') {
-    gain = k === 'discard' ? -1.1 : k === 'armor' && s.armor === 38 && s.hp < p.limit && !p.ignited ? 1.5 : -3;
+    gain = k === 'discard' ? -1.1 : k === 'armor' && prev.armor===38 ? -12 : -3;
     s.stop = true;
   } else {
     gain = m.base * 0.35;
@@ -495,7 +493,7 @@ function step(prev, v, m) {
   }
   if((p.h.berserker && strike(k)) || (p.h.punch && (strike(k)||m.id===36))) gain+=v.policy.style*.4;
   if(gain>0 && (strike(k)||[16,36,53,62].includes(m.id)))gain*=v.policy.press;
-  if(k==="cast" && m.id===140 && !p.h.ammoFromSecrets && s.ammo<s.left && s.ammo===prev.ammo && !p.h.wind)gain-=1.2;
+
   if(k==="cast" && m.id===18 && p.h.berserker && prev.left && prev.ammo && prev.hp>1)gain-=2;
   if(k==="cast" && m.id===45 && v.deck<=1 && p.hp<=1 && p.stock.length===0)gain-=1;
   if(k==="skill" && p.h.eagle && !p.valor && prev.energy>0 && p.owned.some((c,i)=>[45,143].includes(c.id) && !prev.slots.includes(i)))gain-=3;
@@ -503,7 +501,7 @@ function step(prev, v, m) {
     gain+=closure(s,v);
   // Prioritize using renewable resources before the last opportunity to draw.
   if(k==="cast" && m.id===30 && v.deck<=2 && v.deck)gain+=Math.max(0,closure(s,v))*.65;
-  if(k==="cast" && v.deck===1 && m.id===140 && prev.ammo<3 && prev.cash<p.capacity)gain+=1;
+
   if(v.attr && !v.extra && !p.h.fatigueImmune){
     // Equipping into a free slot leaves a separate action for a later turn.
     const gear=k==="cast" && (M[m.id].atk || M[m.id].type==="防具");
@@ -514,7 +512,7 @@ function step(prev, v, m) {
     }
     if(k==="discard" && p.owned.some((c,i)=>!prev.slots.includes(i)&&
        (M[c.id].atk&&!prev.weapon || M[c.id].type==="防具"&&!prev.armor)) && prev.energy>0)gain-=1.6;
-    if((k==="weapon"||k==="armor") && prev.acted && !(k==="armor"&&prev.armor===38&&prev.hp<p.limit))return null;
+    if((k==="weapon"||k==="armor") && prev.acted)return null;
     if(k==="discard" && prev.acted)return null;
     if(k==="weapon"||k==="armor"){
       const valuable=k==="weapon"?prev.weapon===25&&!p.weapon?.faded:prev.armor===8;
@@ -639,10 +637,8 @@ function cast(s, v, m, q) {
   const trick = d.type === '奇策';
   switch (id) {
     case 140:{
-      const add=!v.attr && s.ammo<3 && s.cash<p.capacity;
-      s.left++;s.mobilize++;
-      if(add){s.ammo++;s.cash++}
-      return (add?1.4:s.ammo>s.left-1?.35:-1)+v.policy.market*.3;
+      s.left++;s.mobilize++;s.rallyRange=true;
+      return (s.ammo>s.left-1?1.4:s.ammo?.4:-1)+v.policy.market*.3;
     }
     case 142:{
       // The issuer collects even when another seat lands the last hit.
@@ -702,8 +698,7 @@ function cast(s, v, m, q) {
       }
     case 18:
       if (p.ignited || s.hp >= p.limit) return -1;
-      s.hp++;
-      return s.hp <= 3 ? 4.5 : 2.3;
+      {const n=Math.min(p.limit-s.hp,s.armor===38?2:1);s.hp+=n;return (s.hp<=3?4.5:2.3)+2.4*(n-1)}
     case 21:
       if ((!s.ammo && !p.h.convert && !p.h.second && p.h.fourth!=='song') || !s.left) return -12;
       s.power++;
@@ -770,7 +765,7 @@ function cast(s, v, m, q) {
           q.weapon=null;
           q.attack=1;
         } else if(pick.zone==='armor'){
-          if(q.armor===38 && q.hp<q.limit && !q.ignited)q.hp++;
+
           q.armor=0;
         } else if(pick.zone==='hand'){
           q.cards--;
