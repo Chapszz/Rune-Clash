@@ -73,7 +73,7 @@ export const atkLimit = (p) => missing(p)+(p.mobilize||0)+
         : p.hero === 93
           ? 2
           : 1 + (p.hero === 90 ? p.kills : 0));
-export const attacks = (p) => Math.max(0, atkLimit(p) - p.shots)+(p.hero===134?p.overload||0:0);
+export const attacks = (p) => Math.max(0, atkLimit(p) - (p.shots - (p.rageShots||0)))+(p.hero===134?p.overload||0:0);
 export const capacity = () => 6;
 export function stock(p) {
   let pool = p.wild
@@ -103,7 +103,7 @@ export function result(ps) {
 const rescueCost=(p,payer=p)=>p.goldRevived && !(rune(payer,4))?3:2;
 function reset(p) {
   Object.assign(p, {
-    mobilize:0,shifted:false,returnedValor:false,hunt:false,spin:[],equippedThisTurn:{},firstSlashUsed:false,shots: 0,
+    mobilize:0,shifted:false,returnedValor:false,hunt:false,spin:[],equippedThisTurn:{},firstSlashUsed:false,shots: 0,rageShots:0,chase:null,
     buys: 0,
     spent: 0,
     played: 0, windDue: 0,
@@ -701,6 +701,7 @@ function* runMatch(g,projection=null) {
   function* strip(p, slot, cannon = null) {
     const c = p[slot];
     if (!c) return;
+    if(slot==="weapon")p.chase=null;
     p[slot] = null;
     yield* revealDrop(p, [c], slot, cannon);
     if (c.id === 38 && !cannon) yield* heal(p);
@@ -758,7 +759,7 @@ function* runMatch(g,projection=null) {
         }
       }
       for (const q of route(p.id).filter((x) => !x.dead)) {
-        const potion = !q.valor && q.m.find((c) => c.id === 21),
+        const potions = q.valor?[]:q.m.filter(c=>c.id===21), potion=potions[0],
           opts = [];
         let help =
           (p === q ? 20 : -score(q, p)) + (p === boss && q.role === S ? 9 : 0);
@@ -784,7 +785,7 @@ function* runMatch(g,projection=null) {
           potion &&
           !(q.id === g.active && q.spent >= useLimit(q))
         )
-          opts.push(option("腐败药水", 1, help + 0.8, { card: potion }));
+          for(const card of potions)opts.push(option("腐败药水", card, help + 0.8, {card}));
         const cost=rescueCost(p,q);
         if ((q === p || rune(q,4)) && q.hand.length >= cost) opts.push(option("支付 "+cost+" 金币", 2, help - 0.7));
         if (!opts.length) continue;
@@ -795,10 +796,10 @@ function* runMatch(g,projection=null) {
           songRescue: !!from?.singing,
         });
         if (r) {
-          if (r === 1) {
-            yield* spend(q, potion);
+          if (r !== 2) {
+            yield* spend(q, r);
             yield event("card", name(q) + " 打出腐败药水救援" + name(p), q, p, {
-              card: potion,
+              card: r,
             });
 
           } else {
@@ -1828,6 +1829,13 @@ function* runMatch(g,projection=null) {
   function targetCue(p,t,skillName=""){
     return {kind:"fx",fx:"nextTarget",text:"",who:p.id,hero:p.hero,target:t.id,skillName};
   }
+  function countSlashUse(p,free){
+    // Keep hero strike order separate from paid uses.
+    if(wid(p)===77){
+      if(!free){p.shots++;p.rageShots++}
+    }else if(p.hero===134 && p.overload>0)p.overload--;
+    else if(!free)p.shots++;
+  }
   function* slash(
     p,
     q,
@@ -1849,7 +1857,7 @@ function* runMatch(g,projection=null) {
     const strikeNo=[96,99].includes(p.hero)?countStrike(p):undefined;
     const four = strikeNo===4,
       song = four && p.hero === 96;
-    if(p.hero===134 && p.overload>0)p.overload--;else if (!free && !song) p.shots++;
+    if(!extra || wid(p)!==74)countSlashUse(p,free || song);
     p.usedCard = true;
     p.acted = true;
     let plus = p.power,
@@ -1963,26 +1971,9 @@ function* runMatch(g,projection=null) {
           force = true;
         }
         if (twin && !force) yield* hurt(p, p, a, "秘", false, "先锋后随");
-        if (
-          !evaded &&
-          !extra &&
-          wid(p) === 74 &&
-          near(p, A) &&
-          !p.dead &&
-          canKill(p, t) &&
-          (yield* yes(
-            p,
-            "青龙之矛 · 追加一次杀？",
-            expert(p)&&avoidStorm(p,t)?-50:g.level === 2 &&
-              p.hp <= 2 &&
-              p.hand.length === 1 &&
-              t.hand.length > 0
-              ? -4
-              : 1,
-          ))
-        ) {
-          yield* loseHand(p, [p.hand.includes(A) ? A : W]);
-          yield* slash(p, t, true, true);
+        if(!evaded && !extra && wid(p)===74 && !p.dead && !t.dead &&
+           g.active===p.id && (g.stage==="出牌" || g.stage==="额外出牌")){
+          p.chase=t.id;
         }
       }
       if ((!success || force) && onHit)yield* onHit(t);
@@ -2646,7 +2637,9 @@ function* runMatch(g,projection=null) {
       mov = p.spent < useLimit(p),
       z = p.trait,
       hold = z === "谨慎" ? 3 : 1;
-    const canAtk = ((attacks(p)>0));
+    const canAtk = attacks(p)>0;
+    const chase=wid(p)===74 && p.chase!=null ? can.filter(q=>q.id===p.chase) : [];
+    const handTargets=canAtk?can:chase;
     function offer(label, kind, rank, list = null, extra = {}, fn = null) {
       if (list && !list.length) return;
       let ids = list?.map((q) =>
@@ -2695,7 +2688,7 @@ function* runMatch(g,projection=null) {
       if(t.armor?.id===38&&wid(p)!==24&&p.hero!==134&&!(p.hero===120&&p.ult))return 1;
       return dmg(p)+p.power+Number(p.shield!=null)+Number(p.hero===131&&!!p.valor)+
         Number(p.hero===120&&!!p.ult)+Number(four)+Number(four&&p.hero===96)+
-        Number(p.hero===93&&p.shots===1)+Number(wid(p)===44&&!t.hand.length)+
+        Number(p.hero===93&&p.shots===1&&p.chase!==t.id)+Number(wid(p)===44&&!t.hand.length)+
         Number(p.hero===131&&!frame.blindSpent?.has(p.id)&&t.scout===p.id&&!frame.revealing?.has(t.id));
     };
     if(p===me)g.forecastSlash=forecastSlash;
@@ -2718,18 +2711,18 @@ function* runMatch(g,projection=null) {
           : 0)
       );
     };
-    if (canAtk) {
+    if (canAtk || chase.length) {
       for (let key of [A, W])
         if (p.hand.includes(key))
           offer(
             "使用杀",
             "slash",
             1.6 + (z === "激进" ? 1 : 0),
-            can,
-            { hand: key },
+            handTargets,
+            { hand: key, chase:chase[0]?.id },
             atkScore,
           );
-      if ((((!g.attr))) && p.hero === 96 && !p.virtual)
+      if (canAtk && !g.attr && p.hero === 96 && !p.virtual)
         offer("低语", "virtual", 4, can.filter(q=>dist(p,q)<=reach(p) || (p.fireNext && q.wall!==-2)), { skill: 0 }, atkScore);
     }
     if (p.marks !== null && near(p, A) && canAtk)
@@ -3309,9 +3302,11 @@ function* runMatch(g,projection=null) {
       case "slash":
       case "virtual": {
         const whisper=op.action==="virtual";
+        const chase=!whisper && wid(p)===74 && p.chase===q.id;
+        if(chase)p.chase=null;
         if(whisper)p.virtual=true;
         else yield* loseHand(p,[op.hand]);
-        yield* slash(p,q,false,false,0,false,whisper?"低语":"",op.hurricane?qs:null);
+        yield* slash(p,q,chase,chase,0,false,whisper?"低语":"",op.hurricane?qs:null);
         break;
       }
       case "asKill":
@@ -3336,7 +3331,7 @@ function* runMatch(g,projection=null) {
         p.firstSlashUsed=true;
         (frame.slashes??=new Set()).add(p.id);
         p.power=0;p.twin=false;p.fireNext=false;
-        if(p.hero===134 && p.overload>0)p.overload--;else if(p.hero!==96 || strikeNo!==4)p.shots++;
+        countSlashUse(p,p.hero===96 && strikeNo===4);
         p.acted = p.usedCard = true;
         yield* loseHand(p, [p.hand.includes(A) ? A : W]);
         yield event("counter", name(p) + " 使用杀清除火药桶", p, null, {

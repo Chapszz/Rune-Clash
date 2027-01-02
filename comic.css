@@ -532,3 +532,5 @@ background:radial-gradient(#fff2 1px,transparent 1.3px) 0 0/5px 5px,var(--note-i
 #world #signs42 .south42{--accent:#54e2ff;top:780px}
 #world #signs42 .duelist42 .miniRef.person{width:72px;height:72px;flex:none;margin:0;border:3px solid var(--accent);box-shadow:0 0 10px #000;border-radius:5px}
 #world #signs42 .duelist42 b{text-shadow:2px 3px #000;letter-spacing:1px}
+
+.fan.secret.valorDim .leaf:not(.eligible){filter:brightness(.48)}

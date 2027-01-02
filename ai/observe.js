@@ -82,7 +82,7 @@ export function observe(g, p, options, r) {
     secretLimit: r.mystLimit(p),
     energy: r.useLimit(p) - p.spent,
     remaining: r.attacks(p),
-    shots: p.shots,
+    shots: p.shots,rageShots:p.rageShots||0,chase:p.chase,
     played: p.played,
     first: !p.firstSlashUsed,
     power: p.power,

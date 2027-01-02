@@ -30,7 +30,7 @@ function initial(v) {
     weapon: p.weapon?.id || 0,forged:!!p.weapon?.forge,bladeFaded:!!p.weapon?.faded,
     armor: p.armor,
     spirit: p.spirit,
-    shots: p.shots,overload:p.overload,mobilize:p.mobilize,
+    shots: p.shots,rageShots:p.rageShots||0,chase:p.chase,overload:p.overload,mobilize:p.mobilize,
     played: p.played,
     first: p.first,
     power: p.power,
@@ -275,8 +275,9 @@ function equip(s,v,id,card){
         hostile(t)&&!t.fury&&!t.vessel&&lethal(next,t)&&(s.left<=0||!lethal(s,t)));
       if(!rescue&&!finish)return -100;
     }
-    if(s.weapon===77 && id!==77 && !p.unlimited)s.left=Math.max(0,(p.h.second?2:p.h.ammoFromSecrets?s.played:p.h.actionDraw?1+p.kills:1+p.missing)+s.overload+s.mobilize-s.shots);
+    if(s.weapon===77 && id!==77 && !p.unlimited)s.left=Math.max(0,(p.h.second?2:p.h.ammoFromSecrets?s.played:p.h.actionDraw?1+p.kills:1+p.missing)+s.overload+s.mobilize-s.shots+s.rageShots);
     if(id===77)s.left=Infinity;
+    s.chase=null;
     if(id===121)s.shield++;
     s.weapon=id;s.attack=attack;s.range=range;s.item=true;
     s.forged=!!blade.forge;s.bladeFaded=!!blade.faded;
@@ -348,7 +349,8 @@ function step(prev, v, m) {
   if(k==='skill' && p.h.skill==='copy' && !prev.cash)return null;
   if(k==='skill' && p.h.skill==='barrel' && m.skill===1 && !p.owned.some((c,i)=>!prev.slots.includes(i)&&M[c.id].type==='奇策'))return null;
   if (k === 'buy' && (v.extra && !v.rescueTurn && !p.vessel || !p.canBuy || m.n > prev.cash || !v.deck)) return null;
-  if (strike(k) && (!prev.left || k === 'slash' && !prev.ammo)) return null;
+  const chase=k==="slash" && prev.weapon===74 && prev.chase===m.targets[0];
+  if (strike(k) && ((!prev.left && !chase) || k === 'slash' && !prev.ammo)) return null;
   const s = {
     ...prev,
     seats: prev.seats.slice(),
@@ -395,12 +397,14 @@ function step(prev, v, m) {
       const y = s.seats[id];
       gain += shoot(s, v, y, m);
     }
-    if (stats.song) {gain+=Math.min(9,4+p.encore*2);s.stop=true;} else s.left--;
+    if (stats.song) {gain+=Math.min(9,4+p.encore*2);s.stop=true;} else if(!chase)s.left--;
     s.cycle = (s.cycle + 1) % 4;
     if(p.h.scythe && !s.weapon && !v.attr && s.dodges<3 && s.cash<6){
       s.dodges++;s.cash++;gain+=1.25+v.policy.style*.4;
     }
-    if(p.h.plasma && s.overload>0)s.overload--;else if (!stats.song) s.shots++;
+    if(chase)s.chase=null;
+    else if(s.weapon===77){if(!stats.song){s.shots++;s.rageShots++}}
+    else if(p.h.plasma && s.overload>0)s.overload--;else if (!stats.song) s.shots++;
     s.first = false;
     s.power = 0;
     s.twin = false;

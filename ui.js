@@ -1956,6 +1956,7 @@ function refresh(aimOnly = false) {
     label +
     "</button>";
   let vals = H[me.hero],
+    chase = acting && a.opts.find(o=>o.action==="slash" && o.chase!=null),
     ar = attacksNow(me),
     counted = [96, 99].includes(me.hero);
   const skill = (o, j) => {
@@ -1989,7 +1990,7 @@ function refresh(aimOnly = false) {
   // Compare both card identities and visible state before doing any layout reads.
   const passive = !isMine() || input.kind === "fx";
   const state = passive && !input.transfer && !["inspect","drop","recast"].includes(input.fx)
-    ? [me.hero,me.dead,me.ult,me.hero===89 && luxPoints(g,me),me.cycle,ar,
+    ? [me.hero,me.valor,me.dead,me.ult,me.hero===89 && luxPoints(g,me),me.cycle,ar,
        useLimit(me),mystLimit(me),g.active===0 && me.spent,g.attr,me.echoGear,
        me.hand.length,...me.hand,...me.m] : null;
   const unchanged = state && palms.lastState?.length === state.length &&
@@ -2046,6 +2047,7 @@ function refresh(aimOnly = false) {
     return (
       '<div class="fan ' +
       type +
+      (secret && me.valor ? " valorDim" : "") +
       (n >= 4 ? " packed" : "") +
       '">' +
       list
@@ -2167,10 +2169,10 @@ function refresh(aimOnly = false) {
       '</span></div>' +
       '<div class="meter steelMeter"><span>手牌 <b>' +
       me.hand.length +
-      ' / 6</b></span><span data-hint="剩余可用杀次数" class="killLeft">' +
+      ' / 6</b></span><span data-hint="' + (chase ? "青龙之矛 · 可对"+name(g.ps[chase.chase])+"免费追击一次" : "剩余可用杀次数") + '" class="killLeft">' +
       crop(0) +
       "<b>" +
-      (ar === Infinity ? "∞" : ar) +
+      (ar === Infinity ? "∞" : ar) + (chase ? " +1追击" : "") +
       "</b></span>" +
       (counted && me.hero===99 ? "连击 "+me.cycle+"/4" : "") +
       "</div>" +
@@ -4041,7 +4043,7 @@ function directPanel() {
     type = mode === "discardType",
     max = save ? a.rescueCost : type ? 1 : a.max;
   const gold = a.opts.findIndex((o) => o.val === 2),
-    potion = a.opts.findIndex((o) => o.val === 1 && o.card);
+    potion = a.opts.findIndex((o) => o.card?.id===21);
   let title = save
     ? (a.songRescue ? "安魂曲  " : "") +
       "救援 " +
@@ -4054,14 +4056,14 @@ function directPanel() {
       ? "点选要弃置的牌"
       : a.title;
   const valid = save
-    ? (gold >= 0 && picked.length === max) || (potion >= 0 && picked[0] === -1)
+    ? (gold >= 0 && picked.length === max) || (potion >= 0 && picked[0] < 0)
     : picked.length === max;
   el("notice").innerHTML =
     brief(title) +
     "　" +
     btn(
       "directOK",
-      save && (gold < 0 || picked[0] === -1)
+      save && (gold < 0 || picked[0] < 0)
         ? "使用腐败药水"
         : (save ? "买活" : type || a.kind === "drop" ? "弃置" : "确认") +
             " " +
@@ -4078,8 +4080,8 @@ function directPanel() {
       const c = magic ? me.m[i] : me.hand[i];
       let k = save
         ? magic
-          ? potion >= 0 && a.opts[potion].card === c
-            ? -1
+          ? potion >= 0 && a.opts.some(o=>o.card===c)
+            ? -1-i
             : null
           : gold >= 0
             ? i
@@ -4105,7 +4107,7 @@ function directTap(k) {
   const mode = directMode(),
     max = mode === "save" ? input.rescueCost : mode === "discardType" ? 1 : input.max;
   if (picked.includes(k)) picked = picked.filter((i) => i !== k);
-  else if (k === -1 || picked[0] === -1 || max === 1) picked = [k];
+  else if (k < 0 || picked[0] < 0 || max === 1) picked = [k];
   else if (picked.length < max) picked.push(k);
   else return notify("已选满，点击已选牌可撤选");
 
@@ -4115,8 +4117,8 @@ function submitDirect() {
   const mode = directMode(),
     list = [...picked];
   if (mode === "save") {
-    const use = list[0] === -1;
-    next(input.opts.findIndex((o) => o.val === (use ? 1 : 2)));
+    const use = list[0] < 0;
+    next(input.opts.findIndex(o=>use ? o.card===me.m[-1-list[0]] : o.val===2));
     if (!use && input.kind === "pay") next(list);
   } else if (mode === "discardType") {
     next(list[0] >= 100 ? 1 : 0);
