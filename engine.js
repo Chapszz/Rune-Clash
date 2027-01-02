@@ -503,7 +503,7 @@ function* runMatch(g,projection=null) {
       kind,
     );
   }
-  function* draw(p, num, why = "摸牌", initial = false, fixed = null, triggerType = null, pending = 0) {
+  function* draw(p, num, why = "摸牌", initial = false, fixed = null, triggerType = null, pending = 0, plannedKills = null) {
     if (p.dead || (g.attr && why!=="悬赏令")) return;
     const bank = stock(p).filter((x) => !fixed || x === fixed || x === W);
     num = Math.min(bank.length, num);
@@ -523,7 +523,7 @@ function* runMatch(g,projection=null) {
         targets(p).some(t=>score(p,t)>0&&canKill(p,t)&&!t.hand.length) ? 0 :
         pressure && !near(p,A) ? 0 :
         initial || p.hp<=2 || (expert(p) && (p.role===S || p.role===G || p.role===R)) || p.hero===120 || p.hero===109 || p.hero===88 || p.trait==="谨慎" ? 2 : 1;
-      const prefer=expert(p)&&!initial ? dodgeGoal({...situation(p),base:basePrefer,
+      const prefer=expert(p)&&plannedKills!=null ? count(p.hand,D)+Math.max(0,num-plannedKills) : expert(p)&&!initial ? dodgeGoal({...situation(p),base:basePrefer,
         drawCount:num,stock:bank.includes(A),closing:pressure&&!near(p,A)}) : basePrefer;
       let s = bank.map((x, i) =>
         option(
@@ -2102,6 +2102,8 @@ function* runMatch(g,projection=null) {
   function shopRank(p,c){
     const cash=p.hand.length>=rescueCost(p), injured=p.hp<healLimit(p) && p.burn==null;
     const weak=p.hp+shields(p)<=2;
+    if(c.id===18 && injured && p.armor?.id===38 && p.spent<useLimit(p) && healLimit(p)-p.hp>=2)return weak?16:12;
+    if(c.id===45 && p.spent>=useLimit(p) && p.m.some(x=>x.id===18 && injured || x.id===30 && !g.attr))return 16;
     if(expert(p) && c.id===21 && !p.m.some(x=>x.id===21) && situation(p).aid)return 14;
     if(expert(p) && c.id===45 && !g.attr && [90,92,120,133].includes(p.hero) && !weak)return 14;
     if(c.id===21)return !cash && !p.m.some(x=>x.id===21) && (weak || p.spent>=useLimit(p))?15:5;
@@ -2428,13 +2430,13 @@ function* runMatch(g,projection=null) {
       }
       case 30:
         if (mode === "secret" || (mode !== "hand" && (yield* ask(p, d.n, [
-            option("摸两张神秘牌", 1, expert(p) && g.pile.length<=2 && score(p,ps.slice(g.normalSeat+1).concat(ps.slice(0,g.normalSeat+1)).find(x=>!x.dead))>0 &&
+            option("摸两张神秘牌", 1, mode?.pick ? (mode.pick==="secret"?20:-20) : expert(p) && g.pile.length<=2 && score(p,ps.slice(g.normalSeat+1).concat(ps.slice(0,g.normalSeat+1)).find(x=>!x.dead))>0 &&
               !(p.hp<=1 && p.hand.length<rescueCost(p) && stock(p).length>=2) ? 8 : p.spent < useLimit(p) ? 3 : 2),
             option("摸两张手牌", 0, expert(p) && !g.attr && stock(p).length>=2 &&
               ((p.spent>=useLimit(p) && p.hand.length<handLimit(p)) || (p.hp<=2 && p.hand.length<rescueCost(p)) ||
                (p.hand.length<=2&&p.m.length>=mystLimit(p))) ? 6 : p.hand.length < 2 ? 4 : 1),
           ])))) yield* myst(p, 2);
-        else yield* draw(p, 2);
+        else yield* draw(p,2,"摸牌",false,null,null,0,mode?.kills);
         break;
       case 36:
         yield* hurt(p, q, p.hero === 94 ? 2 : 1, "秘", false, d.n);
@@ -2461,7 +2463,7 @@ function* runMatch(g,projection=null) {
       case 68:
         if (p.weapon) {
           const stat = ["攻","距"].includes(mode) ? mode : yield* ask(p, "锻造 · " + M[p.weapon.id].n, [
-            option("伤害 +1", "攻", 3),
+            option("伤害 +1", "攻", mode?.pick ? (mode.pick==="攻"?20:-20) : 3),
             option("攻击距离 +1", "距", !waiting(p) && near(p,A) &&
               !targets(p).some(t=>score(p,t)>0 && canKill(p,t)) &&
               targets(p).some(t=>score(p,t)>0 && canKill(p,t,true) && dist(p,t)===reach(p)+1)?7:1),
@@ -2588,7 +2590,7 @@ function* runMatch(g,projection=null) {
       const openHit=canKill(p,t) && !t.hand.length && !flash && !t.fury &&
         !(t.hero===95 && showM(t).length) && !(t.hero===87&&t.wounded);
       const exposed=openHit && (!t.armor || p.hero===134 || wid(p)===24 || p.hero===120&&p.ult);
-      return {hero:t.hero,life,flash,pierce,openHit,attack:dmg(t),shield:shields(t),cards:t.hand.length,
+      return {hero:t.hero,inRange:canKill(p,t),life,flash,pierce,openHit,attack:dmg(t),shield:shields(t),cards:t.hand.length,
         reach:dist(t,p)<=reach(t)||t.hero===93,gear:wid(t),armor:t.armor?.id,skip:t.skipActionBy!=null,
         angel:wid(t)===25&&!t.weapon.faded,full:t.hp>=healLimit(t),ignited:t.burn!=null,
         secret:t.m.length,immune:t.fury||t.hero===87&&t.wounded,lethal:exposed&&life<=dmg(p)+p.power,
@@ -2647,7 +2649,7 @@ function* runMatch(g,projection=null) {
   }
 
   function publicView(p,opts){
-    return observe(g,p,opts,{ionia:["行动","奇策"].filter(t=>frame.ionia?.has(p.id+":"+t)),viBonus:!!frame.viBonus?.has(p.id),viSpent:!!frame.viSpent?.has(p.id),blindSpent:!!frame.blindSpent?.has(p.id),team,sees,shortages,known,healLimit,shields,dmg,reach,rescueCost,rune,dist,
+    return observe(g,p,opts,{empty:frame.nimble,ionia:["行动","奇策"].filter(t=>frame.ionia?.has(p.id+":"+t)),viBonus:!!frame.viBonus?.has(p.id),viSpent:!!frame.viSpent?.has(p.id),blindSpent:!!frame.blindSpent?.has(p.id),team,sees,shortages,known,healLimit,shields,dmg,reach,rescueCost,rune,dist,
       visible,canKill,score,stock,handLimit,capacity,mystLimit,useLimit,attacks,keepValue,canRecast,buyLimit,luxPoints});
   }
   function decide(p,opts,preview=false) {
@@ -3483,6 +3485,7 @@ function* runMatch(g,projection=null) {
       // Preserve indices, labels and option objects. Bind this action to the planned targets.
       const bind=planned=>{
         const op=opts[planned.index];
+        if(planned.path[0]?.pick)op.strategy=planned.path[0];
         for(const t of op.targets||[])t.score=planned.targets.includes(t.target)?100-planned.targets.indexOf(t.target):-100;
         return planned.index;
       };
@@ -3508,7 +3511,7 @@ function* runMatch(g,projection=null) {
           });
         break;
       }
-      yield* action(p, op, decision?.mode);
+      yield* action(p, op, decision?.mode ?? (!waiting(p)?op.strategy:null));
       yield* wind(p);
       if(g.pending)yield* resolveClaim();
     }
@@ -3548,7 +3551,7 @@ function* runMatch(g,projection=null) {
     const outerCopies=suspendedCopies;
     suspendedCopies=new Set([...outerCopies,...ps.flatMap(x=>[x.weapon,x.armor,...x.m]).filter(c=>c?.copy)]);
     r.ult=r.bailUsed=true;
-    p.hp=1;p.loanShield=Math.max(0,maxLife(p)-1-shields(p));p.onLoan=true;p.rescuer=r.id;
+    p.hp=1;p.loanShield=Math.max(0,maxLife(p)-1-shields(p));p.onLoan=true;p.loanStartKills=kills;p.rescuer=r.id;
     yield event("ability",name(r)+" · 及时救难",r,p,{skillName:"及时救难",shieldGain:p.loanShield});
     yield event("revive",name(p)+" 获得完整额外回合",r,p,{num:1});
     yield* mirror(p);
@@ -3569,7 +3572,7 @@ function* runMatch(g,projection=null) {
       const pending=g.pending;
       Object.assign(g,parent);
       if(pending)g.pending=pending;
-      p.onLoan=false;delete p.rescuer;p.loanShield=0;
+      p.onLoan=false;delete p.loanStartKills;delete p.rescuer;p.loanShield=0;
       Object.assign(p,snapshot);
       suspendedCopies=outerCopies;frame=oldFrame;barrelCount=serial;previousSeat=oldSeat;
       ps.forEach((x,i)=>{

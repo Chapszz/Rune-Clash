@@ -1,6 +1,7 @@
 import {compelled} from './exchange.js';
 import {M} from '../data.js';
 import { hostile, harm, songRank } from './combat.js';
+import { protection } from './tempo.js';
 import { skillIntent } from './heroes.js';
 
 // Hero-specific transitions on the private search branch only.
@@ -101,6 +102,7 @@ export function skill(s, v, m, q) {
       if(!s.cash || !c || (s.energy<=0 && c.id!==45))return -40;
       const id=c.id, gear=M[id].atk || M[id].type==='防具';
       // The equipment has already been placed and the echo would expire.
+      if(id===140 && s.ammo>=2 && s.left<s.ammo-1)return 4.8;
       if(gear || id===48 || id===97 || id===6 && s.twin)return -40;
       if(id===18 && (s.hp>=p.limit || p.ignited) ||
         [26,28,30].includes(id) && !v.deck || id===68 && !s.weapon ||
@@ -125,7 +127,7 @@ export function skill(s, v, m, q) {
     }
     case 'barrel':
       {
-        if (!hostile(q) || !s.energy) return -20;
+        if (!hostile(q) || !s.energy || q.marked!=null) return -20;
         const fuel = p.owned.map((c, i) => ({
           ...c,
           i
@@ -135,6 +137,7 @@ export function skill(s, v, m, q) {
         s.energy--;
         s.secret--;
         s.used = s.acted = true;
+        if(q.spell===2 && s.spell!==2){q.spell=-1;return .3-fuel.keep*.15}
         q.marked = p.id;
         return -0.38 - fuel.keep * 0.14;
       }
@@ -162,17 +165,24 @@ export function skill(s, v, m, q) {
     }
     case 'blade':
       // Re-evaluate after each actual hit, so a dodged slash never wastes the ultimate.
-      if(!lethal(s,q,1))return -40;
-      return harm(s,v,q,1,1,'skill')+4;
+      if(!hostile(q)||q.fury)return -40;
+      if(lethal(s,q,1))return harm(s,v,q,1,1,'skill')+4;
+      if(s.hp+s.shield<=1||p.loan||s.left&&s.ammo||q.armor===38)
+        return harm(s,v,q,1,1,'skill')-3.8;
+      return -40;
     case 'light': {
       if(q.light)q.shield=Math.max(0,q.shield-Math.min(2,q.light));
       const finish=lethal(s,q,2);
-      if(!finish && s.hp+s.shield>1 && !p.loan && !v.attr)return -40;
-      s.stop=true;
+      if(!finish && s.hp+s.shield>1 && !p.loan && !v.attr && !(s.ammo && s.left && q.hp+q.shield<=s.attack+2))return -40;
+      if(q.id===p.id)return -40;
+      s.shield=Math.max(0,s.shield-Math.min(2,p.light));
       return harm(s,v,q,2,1,'skill')+(finish?4:-3);
     }
     case 'stasis':
-      return q.attitude < 0 && !q.stasisPending && (q.ignited || q.delay || q.hp <= 2) ? 3 + q.delay * 2 : -9;
+      // It only takes effect at turn end. Commit after attacks, when a dead
+      // tavern owner can no longer be the reason for spending the ultimate.
+      s.stop=true;
+      {const score=protection(s,v,q);if(score>0&&q.id===p.id)s.protected=true;return score;}
     case 'requiem':
       {
         const charges=s.contracts??p.stack;

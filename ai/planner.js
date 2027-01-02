@@ -17,7 +17,7 @@ function initial(v) {
   const p = v.self;
   return {
     seats: v.seats,hunt:p.hunt,eagle:p.returnedValor,blindSpent:p.blindSpent,viBonus:p.viBonus,viSpent:p.viSpent,
-    lastCard:p.lastCard,
+    lastCard:p.lastCard,emptyHandUsed:p.emptyHandUsed,emptySecretUsed:p.emptySecretUsed,
     cash: p.cards,buys:p.purchases??1,deck:v.deck,ionia:p.ionia||[],
     ammo: p.ammo,
     dodges: p.dodges,
@@ -38,7 +38,7 @@ function initial(v) {
     cycle: p.cycle,
     freeRange: p.freeRange,rallyRange:p.rallyRange,
     spell: p.spell,
-    acted: p.acted,
+    sickle:p.sickle,acted: p.acted,
     used: p.used,
     secret: p.secret,
     item: false,
@@ -61,12 +61,15 @@ function endValue(s, v) {
   const over = floor(s.cash, p.handLimit) * 0.42 + floor(s.secret, p.secretLimit) * 0.84;
   const rage=p.h.berserker&&!p.ult && !s.seats.some(t=>hostile(t)&&t.h.claim);
   const reserve = s.hp + s.shield <= 2 && !p.fury && !p.loan && !rage ? p.cost : 0;
-  const hasRescue=s.secret>0 && p.owned.some((c,i)=>c.id===21 && !s.slots.includes(i));
+  const hasRescue=!p.valor && s.secret>0 && p.owned.some((c,i)=>c.id===21 && !s.slots.includes(i));
   const angel=s.weapon===25 && !s.bladeFaded;
   const danger = reserve && s.cash < reserve && !hasRescue && !angel ? 5 : 0;
   const attr = v.attr && !v.extra && !s.acted && !p.h.fatigueImmune ? s.hp + s.shield <= 1 ? 22 : 5 : 0;
   const stealth = p.h.stealth && !s.used && s.hp <= 2 ? 2.5 : 0;
-  const pending = !v.extra && p.ignited && s.hp + s.shield <= 1 ? 10 : 0;
+  const doomed= !v.extra && p.ignited && s.hp+s.shield<=1 && !p.fury && !p.stasisPending && !s.protected;
+  const save=angel || hasRescue || s.cash>=p.cost || rage;
+  const pending=doomed?(save?4:33):0;
+  const deadline=p.loan&&!angel&&!s.kill?32:0;
   const exposed = v.nextEnemy && s.cash < 2 && s.hp + s.shield <= v.nextEnemy.attack ? 2.4 : 0;
   let risk=0;
   if(!rage && s.hp<=3 && !s.kill && !s.certain && !angel && !hasRescue && s.cash<p.cost && !stealth){
@@ -92,10 +95,12 @@ function endValue(s, v) {
     (s.spell===2?1.2:0)+(hasRescue?1.6:0) : 0;
   const peace=!p.valor && p.owned.some((c,i)=>c.id===141 && !s.slots.includes(i));
   const safety=(p.fury||p.loan?0:Math.max(-.15,v.policy.guard))*(Math.min(2,s.dodges)*.78+Number(s.cash>=p.cost)+Number(hasRescue)*1.4);
-  const horizon=s.certain?0:exposure(s,v);
+  const horizon=s.certain||s.protected?0:exposure(s,v);
   const allies=v.duo && s.seats.some(t=>!t.dead && t.id!==p.id && t.attitude<0 &&
     t.hp+t.shield<=2 && t.cards<t.cost && !t.fury && !(t.weapon?.id===25&&!t.weapon.faded));
   const hold=allies && (hasRescue || p.discount && s.cash>=2)?3.5:0;
+  // Don't value next-turn reserves when a failed loan or lethal burn ends this turn.
+  if((deadline || doomed&&!save) && !s.certain)return -deadline-pending-attr;
   return safety+hold-horizon+(peace && !s.dodges?1.3:0)+defensiveValue + stealth - over - cushion - Math.max(danger,protectionCost(s,v,hasRescue)) - attr - pending - exposed - Math.min(4,risk) - (s.cash === 0 && s.hp <= 2 ? 1.4 : 0);
 }
 
@@ -112,6 +117,15 @@ function subsets(ids, limit) {
   return result;
 }
 
+// Split public decisions before scoring. Keep the original engine index for replay.
+function branches(m, out) {
+  if(m.kind==='cast' && m.id===30){
+    out.push({...m,pick:'secret'});
+    for(let kills=0;kills<=2;kills++)out.push({...m,pick:'hand',kills});
+  }else if(m.kind==='cast' && m.id===68){
+    out.push({...m,pick:'攻'},{...m,pick:'距'});
+  }else out.push(m);
+}
 function roots(v) {
   const result = [];
   for (const m of v.moves) {
@@ -119,11 +133,12 @@ function roots(v) {
     const ids = m.targets?.map(t => t.id);
     const choices = !ids ? [[]] : m.multi ? subsets(ids, m.limit || ids.length) : ids.map(i => [i]);
 
-    for (const targets of choices) result.push({
+    for (const targets of choices) branches({
       ...m,
+      repeatable:m.kind==='skill' && m.skill===0 && v.self.hero===103,
       targets,
       other: m.targets?.find(t => t.id === targets[0])?.other
-    });
+    },result);
   }
   return result;
 }
@@ -132,14 +147,23 @@ function roots(v) {
 function futures(s, v, base) {
   const future = base.filter(m => !strike(m.kind) && m.kind !== 'end' && m.kind !== 'buy');
   const p = v.self;
-  if (s.weapon && s.energy > 0) for (const [slot, c] of p.owned.entries()) {
-    if (c.id === 68 && !base.some(x => x.id === 68 && x.slot === slot && x.kind === 'cast')) future.push({
+  if (s.weapon && s.energy > 0 && !p.valor) for (const [slot, c] of p.owned.entries()) {
+    if (c.id === 68 && !base.some(x => x.id === 68 && x.slot === slot && x.kind === 'cast')) branches({
       kind: 'cast',
       slot,
       id: 68,
       targets: []
-    });
+    },future);
   }
+  if(!p.valor && s.energy>0){
+    for(const [slot,c] of p.owned.entries()){
+      if(c.id!==32||s.slots.includes(slot))continue;
+      for(const x of s.seats)if(hostile(x)&&canReach(s,x)&&!base.some(m=>m.kind==='cast'&&m.slot===slot&&m.targets.includes(x.id)))
+        future.push({kind:'cast',slot,id:c.id,targets:[x.id],color:c.color});
+    }
+  }
+  if(s.weapon===74 && !s.left && s.chase!=null && s.ammo && canReach(s,s.seats[s.chase]))
+    future.push({kind:'slash',targets:[s.chase]});
   if (s.left > 0) {
     const choices = [];
     if (s.ammo) choices.push({
@@ -181,6 +205,7 @@ function futures(s, v, base) {
 
 function canFollow(s, m) {
   if (m.slot >= 0 && s.slots.includes(m.slot)) return false;
+  if (m.kind==='skill' && m.repeatable)return s.seats[m.targets[0]].marked==null;
   if (m.kind === 'cast' || m.kind === 'asKill' || m.kind === 'echoGear') {
     if (s.energy <= 0 && !(m.id === 45 && m.kind === 'cast')) return false;
     if (m.kind === 'cast' && (M[m.id].atk && s.item || M[m.id].type === '防具' && s.guard)) return false;
@@ -191,8 +216,9 @@ function canFollow(s, m) {
 }
 
 function shoot(s, v, q, m) {
-  if (!hostile(q) || !canReach(s, q) || s.left <= 0) return -100;
+  if (!hostile(q) || !canReach(s, q) || (s.left <= 0 && !(s.weapon===74 && s.chase===q.id))) return -100;
   const spec = attackModel(s, v, q);
+  if(s.weapon===74 && s.chase!==q.id && spec.hit<.5 && q.spell!==2)s.chase=q.id;
   const hp=q.hp, shield=q.shield;
   const beforeCards=q.cards;
   const value = harm(s, v, q, spec.damage, spec.hit, 'slash', spec.pierce);
@@ -339,7 +365,7 @@ function step(prev, v, m) {
   }
   if (m.targets.some(id=>prev.seats[id].hp<=0)) return null;
   if(strike(k) && m.targets.some(id=>!hostile(prev.seats[id])||!canReach(prev,prev.seats[id])))return null;
-  if(k==='virtual' && m.targets.some(id=>prev.seats[id].wall && prev.seats[id].distance>prev.range && !v.moves.some(a=>a.kind==='virtual' && a.targets?.some(t=>t.id===id))))return null;
+  if(k==='virtual' && !prev.rallyRange && m.targets.some(id=>prev.seats[id].wall && prev.seats[id].distance>prev.range && !v.moves.some(a=>a.kind==='virtual' && a.targets?.some(t=>t.id===id))))return null;
   if(k==='cast' && m.id===32 && m.targets.some(id=>id!==p.id && !canReach(prev,prev.seats[id])))return null;
   if(k==='cast' && [4,10].includes(m.id) && !prev.hunt && !(p.returnedValor&&!prev.played) && !prev.freeRange && !prev.spirit &&
       m.targets.some(id=>prev.seats[id].distance>1))return null;
@@ -381,7 +407,11 @@ function step(prev, v, m) {
       else s.dodges++;
       gain += 1.05;
     }
-    if (p.h.refill && !s.secret && !v.attr) gain += 1.9;
+    if(p.h.refill && !s.secret && !v.attr && !s.emptySecretUsed){
+      s.emptySecretUsed=true;gain+=2.35;
+      if(s.deck){s.deck--;s.secret++}
+      if(s.cash<p.capacity){s.cash++;if(s.ammo<3&&(s.left>s.ammo||s.dodges===3))s.ammo++;else s.dodges++}
+    }
   }
   if (strike(k)) {
     if (k === 'virtual') s.whispered = true;
@@ -409,7 +439,7 @@ function step(prev, v, m) {
     s.rallyRange=s.freeRange = false;
     s.used = true;
     gain -= k === 'virtual' ? 0 : k === 'slash' ? 0.36 : Math.max(0.48, (p.owned[m.slot]?.keep || 2) * 0.18);
-    if (p.h.refill && !s.cash && !v.attr) gain += 1.9;
+    if (p.h.refill && !s.cash && !v.attr&&!s.emptyHandUsed) gain += 2.25;
     if (p.h.fourth==='double' && !s.hidden && s.seats.some(t=>t.wounded && !prev.seats[t.id].wounded)){
       s.hidden=true;gain+=2.5;
     }
@@ -443,7 +473,12 @@ function step(prev, v, m) {
     s.ammo = purchase.ammo;
     s.secret += m.n;
     if(!s.deck)gain+=closure(s,v);
-    if (!s.deck || p.h.refill && !s.cash) s.stop = true;
+    if (!s.deck || p.h.refill && !s.cash && !s.emptyHandUsed) s.stop = true;
+    // The actual faces are unknown. A purchase during a burst must preserve the attack.
+    if(prev.ammo>s.ammo && prev.left && prev.seats.some(x=>hostile(x)&&canReach(prev,x)&&!x.fury)){
+      const lost=Math.min(prev.left,prev.ammo)-Math.min(prev.left,s.ammo);
+      gain-=lost*(prev.attack>1?3.4:1.35);
+    }
   } else if (k === 'spell') {
     if (s.spell === 0) {
       if (!hostile(q) || q.ignited || (q.distance>1 && !s.freeRange && !s.spirit)) return null;
@@ -497,10 +532,10 @@ function step(prev, v, m) {
   if(k==="cast" && m.id===18 && p.h.berserker && prev.left && prev.ammo && prev.hp>1)gain-=2;
   if(k==="cast" && m.id===45 && v.deck<=1 && p.hp<=1 && p.stock.length===0)gain-=1;
   if(k==="skill" && p.h.eagle && !p.valor && prev.energy>0 && p.owned.some((c,i)=>[45,143].includes(c.id) && !prev.slots.includes(i)))gain-=3;
-  if(k==="cast" && v.deck && (m.id===26 && v.deck<=v.living || [28,45].includes(m.id)&&v.deck===1))
+  if(k==='cast' && prev.deck && (m.id===26 && prev.deck<=v.living || [28,45].includes(m.id)&&prev.deck===1))
     gain+=closure(s,v);
   // Prioritize using renewable resources before the last opportunity to draw.
-  if(k==="cast" && m.id===30 && v.deck<=2 && v.deck)gain+=Math.max(0,closure(s,v))*.65;
+  if(k==="cast" && m.id===30 && m.pick==='secret' && prev.deck<=2 && prev.deck)gain+=Math.max(0,closure(s,v))*.65;
 
   if(v.attr && !v.extra && !p.h.fatigueImmune){
     // Equipping into a free slot leaves a separate action for a later turn.
@@ -540,16 +575,19 @@ function step(prev, v, m) {
     gain += p.ult ? 4 : 3.3;
     s.stop = true;
   }
-  if (!s.cash && prev.cash && p.h.refill && !v.attr) s.stop = true;
+  if (!s.cash && prev.cash && p.h.refill && !v.attr && !s.emptyHandUsed) s.stop = true;
+  if(!s.kill && !s.certain && (p.loan||p.ignited&&prev.hp+prev.shield<=1) && (strike(k)||k==='skill'||k==='cast'&&[16,32,36,53,62].includes(m.id)) && gain>0)gain*=1.22;
   const depth = prev.path.length;
   s.path = prev.path.concat(m);
   s.margins = prev.margins.concat(gain);
   s.utility = prev.utility + gain * 0.87 ** depth;
   s.net = s.utility + endValue(s, v);
-  s.rank = s.net + Number(s.power > 0 || s.twin) * 1.65;
+  s.rank = s.net + Number(s.left>0 && s.ammo>0)*Math.min(5,s.ammo*s.attack*.7) + Number(s.power > 0 || s.twin) * 1.65;
   if(s.left && s.ammo && s.seats.some(x=>hostile(x)&&canReach(s,x)&&!x.cards&&!x.fury&&
       !x.armor&&x.spell!==2&&!x.h.guard&&x.hp+x.shield<=strikeStats(s,v).damage))
     s.rank+=8;
+  if(s.weapon===77 && s.ammo>=2 && s.attack>=2)s.rank+=3;
+  if(p.hero===103 && k==='skill' && m.skill===0 && s.seats.some(x=>x.marked===p.id&&x.id!==q.id&&v.distances[x.id][q.id]===1))s.rank+=5;
   if(s.item && s.left && s.ammo){
     // Keep a lethal equip/forge opening in contention until the strike is scored.
     const hit = strikeStats(s,v);
@@ -564,11 +602,11 @@ export function plan(v) {
   const base = roots(v),
     start = initial(v),
     end = endValue(start, v);
-  const critical=v.attr || v.deck<=3 || v.living<=3 || v.self.loan || v.self.hunt ||
+  const critical=v.self.ignited || v.self.hp+v.self.shield<=2 || v.attr || v.deck<=3 || v.living<=3 || v.self.loan || v.self.hunt ||
     v.seats.some(q=>!q.dead && q.hp+q.shield<=1);
   const combo=v.self.energy>=2&&v.self.secret>=2 || v.self.remaining>1;
-  const depth = v.hard || v.ranked ? (critical || combo ? 10 : 8) : critical ? 8 : 6,
-    width = (v.hard || v.ranked ? 20 : 10)+(critical ? 5 : 0)+(combo?3:0);
+  const depth = v.hard || v.ranked ? (critical || combo ? 11 : 8) : critical || combo ? 9 : 7,
+    width = (v.hard || v.ranked ? 23 : 15)+(critical ? 6 : 0)+(combo?4:0);
   let best = null,
     frontier = [start],
     nodes = 0;
@@ -580,6 +618,10 @@ export function plan(v) {
         const s = step(parent, v, m);
         if (!s) continue;
         nodes++;
+        if(!d && s.certain && s.kill && m.targets.length===1 && strike(m.kind)){
+          const odds=v.seats[m.targets[0]].odds;
+          if(odds.win>.999 && odds.loss<.001)s.net+=160;
+        }
         if (!d) first.push({
           index: m.index,
           targets: m.targets,
@@ -602,9 +644,9 @@ export function plan(v) {
       frontier=[];
       for(const state of pool){
         const m=state.path[0];
-        const key=m.kind+'-'+(m.kind==='asKill'?'':m.id??m.skill??m.n??'')+'-'+m.targets.join(',');
+        const key=m.kind+':'+(m.pick||'')+'-'+(m.kind==='asKill'?'':m.id??m.skill??m.n??'')+'-'+m.targets.join(',');
         const n=used.get(key)||0;
-        if(n>=Math.ceil(width/2))rest.push(state);
+        if(n>=Math.ceil(width/3))rest.push(state);
         else {frontier.push(state);used.set(key,n+1)}
         if(frontier.length===width)break;
       }
@@ -612,7 +654,7 @@ export function plan(v) {
     }
   }
   const pass = v.moves.find(m => m.kind === 'end').index;
-  const take = best && best.net > end + 0.04;
+  const take = best && (best.net > end + 0.04 || best.certain && best.kill && best.net>end-2);
   const path = take ? best.path : [];
   const move = path[0];
   return {
@@ -638,7 +680,7 @@ function cast(s, v, m, q) {
   switch (id) {
     case 140:{
       s.left++;s.mobilize++;s.rallyRange=true;
-      return (s.ammo>s.left-1?1.4:s.ammo?.4:-1)+v.policy.market*.3;
+      return (s.ammo>s.left-1?1.4:s.ammo ? .4 : -1)+v.policy.market*.3;
     }
     case 142:{
       // The issuer collects even when another seat lands the last hit.
@@ -670,7 +712,7 @@ function cast(s, v, m, q) {
       s.stop=true;
       return (s.hp<=2?5.6:s.energy>0?3.5:2.1)+v.policy.market;
     case 6:
-      if (s.twin || !s.left || (!s.ammo && !p.h.convert && !p.h.second && p.h.fourth!=='song')) return -20;
+      if (s.twin || (!s.left && !p.owned.some((c,i)=>c.id===32&&!s.slots.includes(i))) || (!s.ammo && !p.h.convert && !p.h.second && p.h.fourth!=='song')) return -20;
       s.twin = true;
       return -0.49;
     case 10:
@@ -703,16 +745,52 @@ function cast(s, v, m, q) {
       if ((!s.ammo && !p.h.convert && !p.h.second && p.h.fourth!=='song') || !s.left) return -12;
       s.power++;
       return s.hp <= 2 ? -3.2 : -0.82;
+    case 30:{
+      if(!s.deck)return -40;
+      if(m.pick==='secret'){
+        s.stop=true;
+        const count=Math.min(2,s.deck);
+        const usable=Math.min(count,Math.max(0,s.energy));
+        const overflow=Math.max(0,s.secret+count-p.secretLimit-usable);
+        return count*.85+usable*.75-overflow*1.3+(p.h.convert?usable:0);
+      }
+      const qty=Math.min(2,p.capacity-s.cash);
+      const kills=m.kills, dodges=qty-kills;
+      if(!qty || dodges<0 || kills+s.ammo>3 || s.cash-s.ammo+dodges>3)return -50;
+      const before=s.ammo;
+      s.cash+=qty;s.ammo+=kills;s.dodges+=dodges;
+      const canFire=s.left>before&&s.seats.some(t=>hostile(t)&&canReach(s,t)&&!t.fury&&!(t.h.once&&t.wounded));
+      const usable=canFire?Math.min(kills,s.left-before):0;
+      return qty*.74+usable*(s.attack>1?1.65:.8)+Number(dodges>0 && s.dodges===dodges)*.65
+        +Number(s.hp+s.shield<=2 && s.cash-qty<p.cost && s.cash>=p.cost)*2.7;
+    }
     case 26:
     case 28:
-    case 30:
     case 45:
-      if (!v.deck && id !== 45) return -40;
-      if (id === 45) s.energy++;
+      if (!s.deck && id !== 45) return -40;
+      if (id === 45) {
+        s.energy++;
+        if(!v.attr && s.deck){
+          if(s.cash<p.capacity){
+            if(s.ammo<3 && (s.dodges>=3 || s.left>s.ammo && (s.dodges || s.hp>2 || p.loan)))s.ammo++;
+            else s.dodges++;
+            s.cash++;
+          }
+          s.deck--;s.secret++;
+          return 1.9+Number(s.energy===1)*1.35;
+        }
+      }
       // Do not sample actual future cards. Replan once their faces are visible.
       s.stop = true;
       if (v.attr) return id === 45 && p.owned.length > 1 && s.energy === 1 ? 1 : -1;
-      return id === 45 ? 3.2 + (s.energy === 1 ? 2 : 0) : id === 30 ? 3.1 : id === 28 ? 2.2 : 1.15;
+      if(id===28)return 2.2+Number(s.energy>0&&s.hp<=2)*.9;
+      if(id===26){
+        const seats=s.seats.filter(x=>!x.dead&&x.legal);
+        const allies=seats.filter(x=>x.attitude<0||x.id===p.id);
+        const fuel=seats.some(x=>hostile(x)&&x.h.convert&&x.cards<=1);
+        return 1.05+.5*(allies.length*2-seats.length)-Number(fuel)*1.35;
+      }
+      return -.5;
     case 32:
       if(!(p.h.scythe || p.fury || p.h.once && p.wounded)){if(s.shield)s.shield--;else if(s.hp>1)s.hp--;else return -40;}
       const freeCost=p.h.scythe || p.fury || p.h.once && p.wounded || p.shield>0;
@@ -725,11 +803,16 @@ function cast(s, v, m, q) {
       {
         const stats=attackModel({...s,shots:-1},v,q);
         const gain=harm(s,v,q,stats.damage,stats.hit,'slash',stats.pierce);
-        s.power=0;s.twin=false;s.first=false;s.cycle=(s.cycle+1)%4;
+        s.power=0;s.twin=false;s.first=false;s.rallyRange=false;s.cycle=(s.cycle+1)%4;
         if(stats.song)s.stop=true;
         return gain+(stats.song?5:0)-(freeCost?0:s.hp<=1?5:3.1);
       }
     case 34:
+      if(q.id===p.id){
+        if(p.ignited || s.hp>=p.limit)return -20;
+        const amount=Math.min(p.limit-s.hp,s.armor===38?2:1);s.hp+=amount;
+        return 1.9*amount+(p.h.drain||p.h.punch||p.h.beam?1.25:0)-(s.hp<=2?2:1.45);
+      }
       if(q.attitude>0 && q.pendingHits>=q.hp+q.shield)return -30;
       q.pendingHits++;
       if (q.attitude < 0) return q.hp < q.limit && !q.ignited && q.hp <= 2 ? 2.7 : -18;
@@ -771,10 +854,11 @@ function cast(s, v, m, q) {
           q.cards--;
           if(q.face)q.face=q.face.filter((_,i)=>i!==pick.index);
           q.known={};
-          if(q.h.refill&&!q.cards&&!v.attr){s.stop=true;return pick.gain-3}
+          if(q.h.refill&&!q.emptyHandUsed&&!q.cards&&!v.attr){s.stop=true;return pick.gain-3}
         } else {
           q.secret--;
           if(q.secrets)q.secrets=q.secrets.filter((_,i)=>i!==pick.index);
+          if(q.h.refill&&!q.emptySecretUsed&&!q.secret&&!v.attr){s.stop=true;return pick.gain-3}
         }
         return pick.gain*focusWeight(p,q,v);
       }
@@ -782,7 +866,8 @@ function cast(s, v, m, q) {
       {
         if (!s.weapon) return -20;
         s.forged=true;
-        if (s.left && s.ammo && !s.seats.some(x => hostile(x) && canReach(s, x)) && s.seats.some(x => hostile(x) && x.attackable && x.distance === s.range + 1)) {
+        if(m.pick==='距'){
+          if(!s.seats.some(x=>hostile(x)&&x.attackable&&!x.fury&&x.distance===s.range+1))return -50;
           s.range++;
           return 1.7;
         }
@@ -808,7 +893,9 @@ function cast(s, v, m, q) {
       return refuse+(attack-refuse)*chance*(attack<refuse?.83:willing)-.65;
     }
     case 75:
-      return hostile(q) && q.secret ? 1.65*focusWeight(p,q,v) : -20;
+      if(!hostile(q)||!q.secret||q.h.stealImmune)return -20;
+      s.stop=true;
+      return focusWeight(p,q,v)*(q.secrets?.some(c=>[21,48,141].includes(c.id))?4:q.h.convert?3:1.65);
     case 4:
       // The three judgments may replace either hand. Re-plan from the revealed result.
       s.stop = true;

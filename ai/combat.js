@@ -9,6 +9,9 @@ const clamp = x => Math.max(0, Math.min(1, x));
 // events are public. A passed response is evidence, never a hard exclusion.
 const binom=[[1],[1,1],[1,2,1],[1,3,3,1],[1,4,6,4,1],[1,5,10,10,5,1],[1,6,15,20,15,6,1]];
 export function distribution(q, face){
+  // Condition later attempts on a response already spent in THIS line.
+  if(q.answers?.face===face && q.answers.cards===q.cards && q.answers.secret===q.secret)
+    return q.answers.probabilities;
   const extra=q.h.convert ? q.secrets?.filter(c=>c.id!==97).length??q.secret :
      face==='杀' && q.h.second ? q.secrets?.filter(c=>M[c.id]?.atk).length??0 : 0;
   let known=q.wild?q.cards:q.face?.filter(c=>c===face||c==='万能').length;
@@ -39,8 +42,14 @@ export function response(q,need=1,face='闪'){
   return clamp(total);
 }
 export function spendAnswer(q,face,n){
+  const prior=!q.face&&q.cards>0 ? distribution(q,face).filter(([k,w])=>k>=n&&w>0):[];
   const known=q.face?.filter(c=>c===face||c==='万能').length;
-  const normal=Math.min(n,known??Math.max(0,q.cards-(q.known?.[face==='杀'?'闪':'杀']||0)));
+  let normal=Math.min(n,known??Math.max(0,q.cards-(q.known?.[face==='杀'?'闪':'杀']||0)));
+  if(!q.face && q.h.convert && q.secret && prior.length){
+    const total=prior.reduce((sum,e)=>sum+e[1],0);
+    const physical=prior.reduce((sum,[k,w])=>sum+w*Math.min(n,Math.max(0,k-q.secret)),0)/total;
+    normal=Math.min(normal,Math.max(n-q.secret,Math.round(physical)));
+  }
   if(q.face){
     q.face=q.face.slice();
     for(let i=0;i<normal;i++)q.face.splice(q.face.findIndex(c=>c===face||c==='万能'),1);
@@ -56,6 +65,11 @@ export function spendAnswer(q,face,n){
       left--;return false;
     });
   }
+  q.answers=null;
+  if(prior.length){
+    const total=prior.reduce((sum,e)=>sum+e[1],0);
+    q.answers={face,cards:q.cards,secret:q.secret,probabilities:prior.map(([k,w])=>[k-n,w/total])};
+  }
 }
 
 export function rescueChance(v, q) {
@@ -64,7 +78,7 @@ export function rescueChance(v, q) {
   if (q.cards >= q.cost || !q.valor && q.secrets?.some(c => c.id === 21)) return 1;
   let noAid = q.secrets || q.valor ? 1 : 0.9 ** q.secret;
   for (const x of v.seats) {
-    if (x.dead || x.id === q.id || x.id === v.self.id) continue;
+    if (x.dead || x.hp<=0 || x.id === q.id || x.id === v.self.id) continue;
     const potion = x.discount && x.cards>=2 ? 1 : x.valor?0:x.secrets ? Number(x.secrets.some(c => c.id === 21)) : 1 - 0.9 ** x.secret;
     const mate = v.duo ? Number((q.attitude>0)===(x.attitude>0)) : q.governor ? x.odds['护卫'] + (v.living > 2 ? x.odds['潜客'] : 0) : x.governor ? q.odds['护卫'] : q.odds['反派'] * x.odds['反派'];
     const bailout=x.h.chem&&!x.ult&&!q.vessel?.48:0;
@@ -87,7 +101,7 @@ export function attackModel(s, v, q) {
 }
 
 export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
-  const rawDamage = amount, beforeHP=q.hp;
+  const rawDamage = amount, beforeHP=q.hp, beforeCards=q.cards;
   const p = v.self,
     slash = kind === 'slash',
     spell = kind === 'spell' || kind === 'trick';
@@ -132,8 +146,18 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
   const pressure = 1 + Math.min(1, q.attitude / 14) + (focus ? 3.5 : 0) + (v.nextEnemy?.id === q.id ? 0.75 : 0);
   let value = absorbed * 1.5 + actual * (2.8 + pressure);
   if(hit>=.5 && dealt && kind!=="life" && p.h.punch){
-    if(!s.viBonus){s.viBonus=true;value+=1.8+Number(!v.attr&&s.cash<6)+1.3*Number(v.deck>0)}
-    if(!s.viSpent && s.energy>0 && q.hp>actual){
+    if(!s.viBonus){
+      s.viBonus=true;s.shield++;
+      if(s.deck){
+        s.deck--;s.secret++;
+        if(s.cash<p.capacity){
+          if(s.ammo<3&&(s.left>1||!s.ammo||s.dodges>=3))s.ammo++;else s.dodges++;
+          s.cash++;
+        }
+      }
+      value+=2.2;
+    }
+    if(!s.viSpent && s.energy>0 && q.hp>actual && !(q.h.once&&actual)){
       s.viSpent=true;
       value+=(q.hp+q.shield-dealt===1?6:2.6);
       s.energy--;
@@ -151,7 +175,8 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
   }
   if(slash && (q.h.plasma||q.h.scythe))value-=.9*(1-hit);
   if(p.loan && actual===q.hp)value+=35*(1-rescueChance(v,q));
-  const lethal = actual >= q.hp && kind !== 'life' && q.spell === 1 && !q.ignited && q.hp < q.limit && amount - absorbed === q.hp;
+  const recovery=Math.min(q.limit-q.hp,q.armor===38?2:1);
+  const lethal = actual >= q.hp && kind !== 'life' && q.spell === 1 && !q.ignited && q.hp+recovery>amount-absorbed;
   if (lethal) {
     if(hit>=.5)q.spell = -1;
     if(hit>=.5 && !v.attr && q.cards<6 && (q.wild || (q.face?.filter(x=>x==='闪').length??q.known?.['闪']??0)<3)){
@@ -161,6 +186,12 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
     value += 2.2;
   } else if (actual >= q.hp) {
     const help = rescueChance({...v,seats:s.seats}, q);
+    // Removing the source cancels outstanding taverns; protect both seats.
+    for(const x of s.seats){
+      if(x.dead || x.hp<=0 || x.attitude>=0 && x.id!==p.id)continue;
+      const due=x.delaySources?.find(y=>y.id===q.id)?.n||0;
+      if(due)value+=Math.min(due,x.hp+x.shield)*(1-help)*(x.hp+x.shield<=due?3.4:1.45);
+    }
     if(q.targeted){
       const room=Math.max(0,p.capacity-s.cash-(v.attr?0:p.baseBounty||0));
       value+=Math.min(q.targeted,room)*(v.attr?2:1)*(1-help)*(1-q.odds.win-q.odds.loss);
@@ -181,13 +212,25 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
   if (hit >= 0.5) {
     q.shield -= absorbed;
     if (actual) {
-      q.hp -= actual - Number(lethal);
+      q.hp=lethal?q.hp+recovery-(amount-absorbed):q.hp-actual;
       q.wounded = true;
-      if (q.hp <= 0) s.stop = true;
+      if(q.hp<=0){
+        // A spent Guardian Angel or a paid buyback can be attacked again.
+        if(q.weapon?.id===25&&!q.weapon.faded){
+          q.weapon={...q.weapon,faded:true};q.hp=1;
+        }else if(!p.h.claim&&q.h.berserker&&!q.ult){
+          q.hp=1;q.fury=true;q.ult=true;
+        }else if(!p.h.claim&&!q.valor&&q.secrets?.some(c=>c.id===21)){
+          const slot=q.secrets.findIndex(c=>c.id===21);
+          q.secrets=q.secrets.filter((_,i)=>i!==slot);q.secret--;q.hp=1;q.answers=null;
+        }else if(!p.h.claim&&q.cards>=q.cost){
+          q.cards-=q.cost;q.cost=q.discount?2:3;q.hp=1;q.face=null;q.known={};q.answers=null;
+        }else s.stop=true;
+      }
       if(q.hp>0 && q.h.berserker)q.attack+=actual;
-      if(q.hp>0 && q.hero===89)q.shield++;
-      if(q.hp>0 && q.h.contract && !q.ult)q.stack+=dealt;
-      if(q.hp>0 && q.h.guard && slash && !v.attr && q.cards<6){q.cards++;q.face=null}
+      if(actual<beforeHP && q.hero===89)q.shield++;
+      if(actual<beforeHP && q.h.contract && !q.ult)q.stack+=dealt;
+      if(actual<beforeHP && q.h.guard && slash && !v.attr && q.cards<6){q.cards++;q.face=null}
     }
     if(dealt){
       const baseHeal=restoreOnHit(v, spell || slash && (s.power || s.twin), slash ? s.weapon : 0, dealt);
@@ -211,10 +254,29 @@ export function harm(s, v, q, amount, hit = 1, kind = 'spell', pierce = false) {
   } else value *= hit;
   if (force) value -= 2.3;
   // A guaranteed dodge may still trade resources, but never trigger hit benefits.
-  if(slash && hit<.5 && q.h.refill && !q.cards && !v.attr)value-=1.7;
+  if(slash && hit<.5 && q.h.refill && !q.cards && beforeCards>0 && !q.emptyHandUsed && !v.attr){
+    q.emptyHandUsed=true;q.cards++;q.secret++;q.face=null;q.known={};q.answers=null;
+    value-=2.4;
+  }
   if(slash && q.h.guard && v.deck)value-=.95 + hit*.7;
   if(slash && q.h.plasma && hit<1)value-=(1-hit)*(q.ult?.6:1.25);
   if(slash && q.h.scythe && v.deck)value-=(1-hit)*1.1;
+  if(slash && hit<.5 && q.h.convert && q.cards+q.secret===0)value+=1.5;
+  if(slash && hit<.5 && s.weapon===12 && !s.sickle && s.deck && s.cash<p.capacity){
+    s.sickle=true;s.cash++;
+    if(s.ammo<3&&(s.left>1||s.dodges>=3))s.ammo++;else s.dodges++;
+  }
+  if(slash && hit>=.5 && s.weapon===59 && q.hp>0 && actual<beforeHP){
+    if(q.weapon?.id===25&&!q.weapon.faded){q.weapon=null;value+=3}
+    else if(q.cards===1&&!q.h.refill){q.cards=0;q.face=null;q.known={};q.answers=null;value+=1.6}
+    else if(q.armor){q.armor=0;value+=1.35}
+  }
+  if(hit>=.5 && actual>0 && actual<beforeHP && slash && s.weapon===122)
+    q.limit=Math.max(q.hp,q.limit-actual);
+  if(hit>=.5 && dealt && p.h.drain && (slash||spell) && s.deck && s.cash<p.capacity){
+    if(s.ammo<3&&(s.left>Number(slash)||s.dodges>=3))s.ammo++;else s.dodges++;
+    s.cash++;value+=.85;
+  }
   if(actual && hit>0 && actual<beforeHP){
     if(q.h.contract&&!q.ult)value-=hit*dealt*1.35;
     if(q.hero===89)value-=hit*1.6;

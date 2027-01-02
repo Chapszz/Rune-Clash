@@ -33,7 +33,7 @@ export function exposure(s,v){
     const ammo=q.face?q.face.filter(c=>c!=='闪').length:q.cards?.58*q.cards:0;
     const loaded=ammo+(refills?1:0)+(q.h.convert?q.secret:0)+(q.h.fourth==='song'&&refills?1:0);
     const canReach=q.distance<=q.range || q.h.second&&!q.wall || q.spell===2;
-    const burst=q.weapon?.id===77||q.h.second||q.h.berserker||q.h.ammoFromSecrets||q.h.fourth==='double'&&!q.ult;
+    const burst=q.rune===1||q.h.allRunes||q.weapon?.id===77||q.h.second||q.h.berserker||q.h.ammoFromSecrets||q.h.fourth==='double'&&!q.ult;
     if(canReach && !safeFromSlash && loaded>0){
       let hits=Math.min(burst?2:1,loaded);
       let damage=q.attack+Number(q.luxLayers>0)+Number(q.cycle===3 && !!q.h.fourth)+Number(q.weapon?.id===44&&!s.cash);
@@ -78,7 +78,14 @@ export function synergy(id,x){
   if(id===62 && usable.some(t=>!t.cards || t.missDodge) && !usable.every(t=>t.hero===109))return 3;
   if(id===6 && ammo && (x.attack>=2 || armed===52) && usable.some(t=>t.cards===1&&!t.flash))return 4;
   if(id===68 && armed && ammo && !fragile)return 1;
-  if(id===140 && [92,93,96,99,120,135].includes(hero) && ammo<3)return 2;
+  if(id===140){
+    if(!ammo&&!x.secret)return -3;
+    if(armed===77 && usable.every(t=>t.reach))return -1;
+    return ammo>x.shots || hero===93&&ammo || hero===92?4:ammo?1:-1;
+  }
+  if(id===30 && (armed===77||x.shots>1||x.loan))return 5;
+  if(id===30 && fragile && resources<x.cost)return 4;
+  if(id===68 && armed===77 && (ammo || secret>1))return 4;
   if(id===32 && (hero===130 || x.shield || hero===87&&x.wounded))return 4;
   if(id===45 && [87,90,92,108,120,131,133].includes(hero))return 3;
   if(id===18 && hero===132 && !x.usedTakeover && foes.length>=2)return 4;
@@ -86,9 +93,9 @@ export function synergy(id,x){
   if(id===34 && foes.some(t=>t.ignited || t.full))return 2;
   if(id===72 && foes.some(t=>t.angel || t.gear===77))return 3;
   if(id===8 && [88,109,120,130,134].includes(hero))return 5;
-  if(id===38 && foes.some(t=>t.attack>=2 && !t.pierce))return 2;
+  if(id===38 && (foes.some(t=>t.attack>=2 && !t.pierce)||fragile||[88,103,111].includes(hero)))return 4;
   if(M[id].atk && hero===93)return ammo<2?2:-1;
-  if(M[id].atk && hero===130&&!armed && M[id].atk===1 && id!==25)return -3;
+  if(hero===130 && id===77 && ammo)return 3;
   if(id===24 && foes.some(t=>t.armor) && hero!==134)return 3;
   if(id===44 && usable.some(t=>!t.cards))return 2;
   if(id===52 && resources>=4 && ammo)return 3;
@@ -101,6 +108,13 @@ export function synergy(id,x){
 export function dodgeGoal(x){
   const {hero,life,foes,ammo,active,closing,stock,base}=x;
   if(!foes.length)return base;
+  if(active && stock && x.shots && foes.some(t=>t.inRange&&!t.immune)){
+    const burst=x.armed===77 || x.shots>1 && x.attack>=2 || x.loan || x.fury;
+    if(burst && (life>=3 || x.loan || x.fury || x.dodge || foes.some(t=>t.lethal))){
+      const extra=Math.min(x.drawCount,3-ammo,Math.max(0,x.shots-ammo));
+      return Math.min(base,x.resources-ammo+x.drawCount-extra);
+    }
+  }
   if(active && stock && x.shots && foes.some(q=>q.openHit)){
     // Randuin only has one chance per judgement. Preserve an attack, or
     // two attempts with a wounded Tryndamere while Undying Rage is ready.
@@ -145,4 +159,38 @@ export function relay(s,v,t){
     return accuracy*(finish?3.8:1.05);
   }
   return 0;
+}
+
+// A mark on another player starts only at the end of THAT player's ordinary turn.
+// Ignore damage due before activation and sources removed by this line.
+export function protection(s,v,q){
+  const p=v.self, self=q.id===p.id;
+  if(q.stasisPending || q.fury || q.inside || (!self && q.attitude>=0) || (self && (p.loan||v.extra)))return -50;
+  const hp=self?s.hp:q.hp,life=hp+(self?s.shield:q.shield);
+  const cards=self?s.cash:q.cards;
+  const start=self?p.id:q.id;
+  let threat=0;
+  let blocks=self?s.dodges:Math.min(1,cards*.5);
+  for(let i=1;i<s.seats.length;i++){
+    const x=s.seats[(start+i)%s.seats.length];
+    if(x.dead||x.hp<=0||x.id===p.id||x.attitude<=0||x.stunned)continue;
+    if(v.distances[x.id][q.id]<=x.range && !q.valor && !q.hidden && !(q.h.once&&hp===1) && (x.cards||!v.attr)){
+      let shots=x.weapon?.id===77 || x.rune===1 || x.h.second ? 2:1;
+      const defend=Math.min(blocks,shots);blocks-=defend;
+      threat+=(shots-defend)*(q.armor===38&&!x.h.plasma&&x.weapon?.id!==24?1:x.attack)*.68;
+    }
+    threat+=Math.min(.85,x.secret*.2);
+  }
+  const pending=(q.delaySources||[]).reduce((total,mark)=>{
+    const src=s.seats[mark.id];
+    if(src.dead||src.hp<=0||src.id===q.id)return total;
+    if(!self && (src.id-p.id+s.seats.length)%s.seats.length < (q.id-p.id+s.seats.length)%s.seats.length && src.id!==p.id)return total;
+    return total+mark.n;
+  },0)+Number(q.ignited);
+  const safe=(self?s.weapon===25&&!s.bladeFaded:q.weapon?.id===25&&!q.weapon.faded)||q.h.berserker&&!q.ult;
+  const risk=pending+threat;
+  if(pending<2 && risk<life-.25 && !(hp<=2 && risk>=1))return -40;
+  if(!pending && (risk<.7 || life>2&&cards>=q.cost))return -40;
+  const priority=q.governor?1.4:1;
+  return priority*(pending*2.2+Math.min(threat,life)*1.55+Number(risk>=life)*(safe?1:cards>=q.cost?2:5))-(self?1:2.1);
 }
